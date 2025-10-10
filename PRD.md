@@ -1,77 +1,94 @@
-# LiveLink - Live Video Platform Demo
+# EchoLive - Real-time Video Platform MVP
 
-A demonstration of live video streaming dashboard concepts and user interface patterns.
+A full-featured video conferencing platform with guest authentication, multiple session types, and real-time capabilities including mock interview functionality.
 
 **Experience Qualities**: 
-1. **Professional** - Clean, reliable interface that inspires confidence in video quality
-2. **Intuitive** - One-click session creation and joining with clear visual hierarchy  
-3. **Responsive** - Seamless experience across devices with mobile-first design
+1. **Professional** - Enterprise-grade interface that inspires confidence in video quality and security
+2. **Accessible** - No registration barriers with intuitive guest access and clear navigation
+3. **Versatile** - Supports multiple use cases from casual meetings to structured interview practice
 
-**Complexity Level**: Light Application (multiple features with basic state)
-- Demonstrates video platform UI patterns without requiring actual streaming infrastructure
+**Complexity Level**: Complex Application (advanced functionality, real-time features, backend integration)
+- Full-stack implementation with Express backend, SQLite database, JWT authentication, and Cloudflare RealtimeKit integration
 
 ## Essential Features
-- **Session Creation Dashboard**
-  - Functionality: Create mock video sessions with privacy controls
-  - Purpose: Allow users to simulate setting up live streams
-  - Trigger: Click "Start Live" button
-  - Progression: Dashboard → Creation Form → Privacy Selection → Session Preview → Share Links
-  - Success criteria: Users can create sessions and understand different privacy modes
 
-- **Session Directory**
-  - Functionality: Browse and join public sessions
-  - Purpose: Discover ongoing streams and understand session types
-  - Trigger: Navigate to "Browse" or "Public Sessions"
-  - Progression: Directory View → Session Details → Join Action → Video Interface
-  - Success criteria: Clear categorization of public vs private sessions
+- **Guest Authentication System**
+  - Functionality: Create temporary accounts with display name only, issue JWT tokens for session management
+  - Purpose: Remove barriers to entry while maintaining session security
+  - Trigger: Click "Get Started" or attempt to create/join session without auth
+  - Progression: Landing → Name Input → JWT Creation → Dashboard Access
+  - Success criteria: Users can join platform in under 10 seconds with valid authentication
 
-- **Privacy Mode Controls**
-  - Functionality: Toggle between public, private invite, and mock interview modes
-  - Purpose: Demonstrate different use cases and access patterns
-  - Trigger: Select privacy option during session creation
-  - Progression: Mode Selection → Configuration Options → Access Link Generation
-  - Success criteria: Visual distinction between privacy levels with appropriate controls
+- **Multi-Type Session Creation**
+  - Functionality: Create public, private, or mock interview sessions with configurable settings
+  - Purpose: Support different use cases from open broadcasts to private meetings to interview practice
+  - Trigger: Click "Start Session" button from authenticated dashboard
+  - Progression: Session Type Selection → Configuration → RealtimeKit Room Creation → Invite Link Generation
+  - Success criteria: Sessions created with proper privacy controls and shareable links
+
+- **Real-time Video Integration**
+  - Functionality: Join RealtimeKit rooms, manage audio/video tracks, display participant feeds
+  - Purpose: Enable actual video communication with professional-grade quality
+  - Trigger: Join session from dashboard or invite link
+  - Progression: Media Permission → Room Join → Track Publishing → Live Communication
+  - Success criteria: Stable video/audio communication with intuitive controls
+
+- **Mock Interview Mode**
+  - Functionality: Timed sessions with role assignments, note-taking interface, and exportable transcripts
+  - Purpose: Provide structured environment for interview practice with professional tools
+  - Trigger: Select "Mock Interview" during session creation
+  - Progression: Timer Setup → Role Assignment → Live Session → Note Taking → Export
+  - Success criteria: Complete interview simulation with timing and documentation features
+
+- **Private Session Invites**
+  - Functionality: Generate one-time invite codes for private sessions with secure access validation
+  - Purpose: Control session access while maintaining easy sharing
+  - Trigger: Create private session or generate additional invites
+  - Progression: Code Generation → Link Sharing → Code Validation → Session Access
+  - Success criteria: Secure access control without complex user management
 
 ## Edge Case Handling
-- **Empty States**: Welcoming messages when no sessions exist with clear call-to-action buttons
-- **Invalid Sessions**: Graceful error handling with helpful recovery options
-- **Mobile Interactions**: Touch-friendly controls with proper spacing for video interfaces
+- **Connection Issues**: Graceful degradation with connection status indicators and reconnection attempts
+- **Permission Denied**: Clear media access guidance with fallback to audio-only mode
+- **Invalid Invites**: Helpful error messages with options to request new invites
+- **Session Capacity**: Clear messaging when sessions reach participant limits with wait list options
+- **Timer Expiry**: Automatic mock interview conclusion with note preservation and export prompts
 
 ## Design Direction
-The interface should feel modern and professional like Zoom or Discord, with clean lines and trustworthy visual design that suggests high-quality video experiences.
+The interface should feel like a blend of Zoom's reliability, Discord's accessibility, and modern design systems' visual polish - professional enough for business use yet approachable for casual interactions.
 
 ## Color Selection
-Triadic (three equally spaced colors) - Using blue for trust/technology, orange for energy/action, and purple for creativity/premium features.
+Analogous (adjacent colors on color wheel) - Using blue-purple spectrum for trust and technology with warm accents for human connection.
 
-- **Primary Color**: Deep Blue (`oklch(0.45 0.15 240)`) - Communicates reliability and technology expertise
-- **Secondary Colors**: Slate Gray (`oklch(0.65 0.05 240)`) for supporting UI elements and neutral backgrounds  
-- **Accent Color**: Vibrant Orange (`oklch(0.7 0.18 45)`) for call-to-action buttons and active session indicators
+- **Primary Color**: Professional Blue (`oklch(0.45 0.15 240)`) - Communicates reliability and video platform expertise
+- **Secondary Colors**: Blue-Gray (`oklch(0.65 0.05 240)`) for supporting elements and neutral surfaces
+- **Accent Color**: Warm Orange (`oklch(0.7 0.18 45)`) for call-to-action elements and live indicators
 - **Foreground/Background Pairings**: 
   - Background (Pure White `oklch(1 0 0)`): Dark Blue text (`oklch(0.2 0.1 240)`) - Ratio 12.1:1 ✓
-  - Card (Light Gray `oklch(0.98 0.02 240)`): Dark Blue text (`oklch(0.2 0.1 240)`) - Ratio 11.5:1 ✓
-  - Primary (Deep Blue `oklch(0.45 0.15 240)`): White text (`oklch(1 0 0)`) - Ratio 8.2:1 ✓
-  - Accent (Vibrant Orange `oklch(0.7 0.18 45)`): White text (`oklch(1 0 0)`) - Ratio 4.9:1 ✓
+  - Card (Light Blue-Gray `oklch(0.98 0.02 240)`): Dark Blue text (`oklch(0.2 0.1 240)`) - Ratio 11.5:1 ✓
+  - Primary (Professional Blue `oklch(0.45 0.15 240)`): White text (`oklch(1 0 0)`) - Ratio 8.2:1 ✓
+  - Accent (Warm Orange `oklch(0.7 0.18 45)`): White text (`oklch(1 0 0)`) - Ratio 4.9:1 ✓
 
 ## Font Selection
-Inter font family conveys modern professionalism with excellent readability for technical interfaces and video conferencing contexts.
+Inter font family provides excellent readability for technical interfaces while maintaining professional appearance across all device sizes and video conferencing contexts.
 
 - **Typographic Hierarchy**: 
-  - H1 (Page Title): Inter Bold/32px/tight letter spacing for main dashboard headings
-  - H2 (Section Headers): Inter Semibold/24px/normal spacing for feature sections
-  - H3 (Card Titles): Inter Medium/18px/normal spacing for session names
-  - Body (Interface Text): Inter Regular/16px/relaxed spacing for descriptions
-  - Small (Status Text): Inter Medium/14px/normal spacing for participant counts and session info
+  - H1 (App Title): Inter Bold/32px/tight letter spacing for main branding elements
+  - H2 (Section Headers): Inter Semibold/24px/normal spacing for dashboard sections
+  - H3 (Session Titles): Inter Medium/18px/normal spacing for session cards and room headers
+  - Body (Interface Text): Inter Regular/16px/relaxed spacing for descriptions and controls
+  - Small (Status Text): Inter Medium/14px/normal spacing for participant counts, timers, and metadata
 
 ## Animations
-Subtle and purposeful animations that enhance usability without being distracting, similar to professional video platforms.
+Purposeful animations that enhance the professional video platform experience while providing clear feedback for real-time interactions.
 
-- **Purposeful Meaning**: Smooth transitions between video states and loading indicators that suggest streaming quality
-- **Hierarchy of Movement**: Primary focus on session state changes and user actions, secondary micro-interactions on hover states
+- **Purposeful Meaning**: Smooth state transitions for session status changes, subtle loading indicators for connection states, gentle micro-interactions for control feedback
+- **Hierarchy of Movement**: Primary focus on live session indicators and video controls, secondary attention to navigation transitions and form interactions
 
 ## Component Selection
-- **Components**: Cards for session displays, Buttons for primary actions, Badges for session status, Avatars for participant previews, Dialogs for session creation, Tabs for different session types
-- **Customizations**: Video player mockup components, participant grid layouts, status indicators with live/offline states
-- **States**: Session cards with hover effects, buttons with loading states during "connection", form validation for session creation
-- **Icon Selection**: Video, Users, Share, Settings icons from Phosphor for clear video platform metaphors
-- **Spacing**: Consistent 16px/24px grid system with generous padding around video elements
-- **Mobile**: Responsive grid layout that stacks session cards vertically, bottom navigation for key actions, touch-optimized video controls
+- **Components**: Dialog for session creation and authentication, Card for session displays, Tabs for dashboard navigation, Button variations for video controls, Badge for session status, Avatar for participant representation, Textarea for interview notes
+- **Customizations**: Video viewport containers, participant grid layouts, timer displays, note-taking panels, invite link generators
+- **States**: Session cards with live/waiting/ended states, video controls with muted/unmuted/sharing states, authentication forms with loading and error states
+- **Icon Selection**: Video, Users, Lock, Globe, Clock, Note, Microphone, Monitor icons from Phosphor for clear video platform semantics
+- **Spacing**: 16px/24px base spacing with generous padding around video elements and comfortable touch targets for mobile controls
+- **Mobile**: Responsive breakpoints at 768px with stacked layouts, bottom-aligned controls for one-handed use, optimized video aspect ratios for portrait viewing

@@ -12,43 +12,49 @@ import type { Session } from '../App'
 interface CreateSessionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreateSession: (session: Omit<Session, 'id' | 'createdAt' | 'participants' | 'status'>) => void
+  onCreateSession: (session: {
+    type: 'public' | 'private' | 'mock'
+    title: string
+    description?: string
+    maxParticipants: number
+    mockConfig?: any
+  }) => void
 }
 
 export default function CreateSessionDialog({ open, onOpenChange, onCreateSession }: CreateSessionDialogProps) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [privacy, setPrivacy] = useState<Session['privacy']>('public')
-  const [hostName, setHostName] = useState('')
+  const [type, setType] = useState<Session['type']>('public')
   const [maxParticipants, setMaxParticipants] = useState(50)
+  const [mockTimer, setMockTimer] = useState(30)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!title.trim() || !hostName.trim()) return
+    if (!title.trim()) return
+
+    const mockConfig = type === 'mock' ? {
+      roles: ['interviewer', 'interviewee'],
+      timer: mockTimer * 60 // convert minutes to seconds
+    } : undefined
 
     onCreateSession({
       title: title.trim(),
-      description: description.trim(),
-      privacy,
-      hostName: hostName.trim(),
+      description: description.trim() || undefined,
+      type,
       maxParticipants,
-      inviteCode: privacy === 'private' ? generateInviteCode() : undefined
+      mockConfig
     })
 
     // Reset form
     setTitle('')
     setDescription('')
-    setPrivacy('public')
-    setHostName('')
+    setType('public')
     setMaxParticipants(50)
+    setMockTimer(30)
   }
 
-  const generateInviteCode = () => {
-    return Math.random().toString(36).substring(2, 8).toUpperCase()
-  }
-
-  const privacyOptions = [
+  const typeOptions = [
     {
       value: 'public' as const,
       label: 'Public Session',
@@ -64,15 +70,15 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
       badge: 'Invite Only'
     },
     {
-      value: 'interview' as const,
+      value: 'mock' as const,
       label: 'Mock Interview',
-      description: '1-on-1 practice session with recording',
+      description: '1-on-1 practice session with timer',
       icon: UserCheck,
       badge: '1:1'
     }
   ]
 
-  const selectedPrivacy = privacyOptions.find(option => option.value === privacy)
+  const selectedType = typeOptions.find(option => option.value === type)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,10 +86,10 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Video className="w-5 h-5" />
-            Create Live Session
+            Create Session
           </DialogTitle>
           <DialogDescription>
-            Set up your live video session with privacy controls and participant limits.
+            Set up your video session with privacy controls and participant limits.
           </DialogDescription>
         </DialogHeader>
 
@@ -101,17 +107,6 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="host">Your Name *</Label>
-              <Input
-                id="host"
-                value={hostName}
-                onChange={(e) => setHostName(e.target.value)}
-                placeholder="Enter your display name..."
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="description">Description (Optional)</Label>
               <Textarea
                 id="description"
@@ -124,17 +119,17 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
           </div>
 
           <div className="space-y-4">
-            <Label>Privacy Settings</Label>
+            <Label>Session Type</Label>
             <div className="grid gap-3">
-              {privacyOptions.map((option) => {
+              {typeOptions.map((option) => {
                 const Icon = option.icon
-                const isSelected = privacy === option.value
+                const isSelected = type === option.value
                 
                 return (
                   <button
                     key={option.value}
                     type="button"
-                    onClick={() => setPrivacy(option.value)}
+                    onClick={() => setType(option.value)}
                     className={`p-4 rounded-lg border text-left transition-colors ${
                       isSelected 
                         ? 'border-primary bg-primary/5' 
@@ -159,6 +154,23 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
             </div>
           </div>
 
+          {type === 'mock' && (
+            <div className="space-y-2">
+              <Label htmlFor="mockTimer">Interview Duration (minutes)</Label>
+              <Select value={mockTimer.toString()} onValueChange={(value) => setMockTimer(parseInt(value))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="15">15 minutes</SelectItem>
+                  <SelectItem value="30">30 minutes</SelectItem>
+                  <SelectItem value="45">45 minutes</SelectItem>
+                  <SelectItem value="60">60 minutes</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="maxParticipants">Max Participants</Label>
             <Select value={maxParticipants.toString()} onValueChange={(value) => setMaxParticipants(parseInt(value))}>
@@ -166,6 +178,7 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="2">2 participants</SelectItem>
                 <SelectItem value="10">10 participants</SelectItem>
                 <SelectItem value="25">25 participants</SelectItem>
                 <SelectItem value="50">50 participants</SelectItem>
@@ -174,16 +187,16 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
             </Select>
           </div>
 
-          {selectedPrivacy && (
+          {selectedType && (
             <div className="p-4 bg-muted/50 rounded-lg">
               <div className="flex items-center gap-2 mb-2">
-                <selectedPrivacy.icon className="w-4 h-4 text-primary" />
+                <selectedType.icon className="w-4 h-4 text-primary" />
                 <span className="font-medium text-sm">Session Setup</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {privacy === 'public' && "Your session will appear in the public directory and anyone can join with the link."}
-                {privacy === 'private' && "You'll receive an invite code to share with specific people. Only invited users can join."}
-                {privacy === 'interview' && "This creates a 1-on-1 session perfect for practice interviews with automatic recording."}
+                {type === 'public' && "Your session will appear in the public directory and anyone can join with the link."}
+                {type === 'private' && "You'll receive an invite code to share with specific people. Only invited users can join."}
+                {type === 'mock' && "This creates a timed interview session with role assignments and note-taking features."}
               </p>
             </div>
           )}
@@ -192,7 +205,7 @@ export default function CreateSessionDialog({ open, onOpenChange, onCreateSessio
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!title.trim() || !hostName.trim()}>
+            <Button type="submit" disabled={!title.trim()}>
               Create Session
             </Button>
           </DialogFooter>

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
 import { 
   Video, 
   VideoCamera, 
@@ -13,9 +14,12 @@ import {
   PhoneDisconnect,
   Users,
   Copy,
-  ArrowLeft
+  ArrowLeft,
+  Clock,
+  Note
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { useAuth } from '@/lib/auth'
 import type { Session } from '../App'
 
 interface SessionViewProps {
@@ -25,9 +29,25 @@ interface SessionViewProps {
 }
 
 export default function SessionView({ session, onEndSession, onLeaveSession }: SessionViewProps) {
+  const { user } = useAuth()
   const [isMuted, setIsMuted] = useState(false)
   const [isCameraOff, setIsCameraOff] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
+  const [notes, setNotes] = useState('')
+  const [timeElapsed, setTimeElapsed] = useState(0)
+
+  const participantCount = Array.isArray(session.participants) ? session.participants.length : 0
+
+  // Timer for mock interviews
+  useEffect(() => {
+    if (session.type === 'mock' && session.mockConfig) {
+      const interval = setInterval(() => {
+        setTimeElapsed(prev => prev + 1)
+      }, 1000)
+
+      return () => clearInterval(interval)
+    }
+  }, [session.type, session.mockConfig])
 
   const handleCopyInviteLink = () => {
     const link = `${window.location.origin}/join/${session.id}${session.inviteCode ? `?code=${session.inviteCode}` : ''}`
@@ -35,11 +55,41 @@ export default function SessionView({ session, onEndSession, onLeaveSession }: S
     toast.success('Invite link copied to clipboard')
   }
 
+  const formatTime = (seconds: number) => {
+    const hrs = Math.floor(seconds / 3600)
+    const mins = Math.floor((seconds % 3600) / 60)
+    const secs = seconds % 60
+    
+    if (hrs > 0) {
+      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+    }
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  const exportNotes = () => {
+    const content = `# ${session.title} - Interview Notes\n\nDate: ${new Date().toLocaleDateString()}\nDuration: ${formatTime(timeElapsed)}\n\n${notes}`
+    const blob = new Blob([content], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${session.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_notes.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success('Notes exported successfully')
+  }
+
+  // Mock participants based on session type and user
   const mockParticipants = [
-    { id: '1', name: session.hostName, isHost: true },
-    { id: '2', name: 'Sarah Chen', isHost: false },
-    { id: '3', name: 'Mike Johnson', isHost: false },
-  ].slice(0, session.participants)
+    { id: user?.id || '1', name: user?.displayName || 'You', isHost: true },
+    ...(session.type === 'mock' ? [
+      { id: '2', name: 'Interview Partner', isHost: false }
+    ] : [
+      { id: '2', name: 'Participant 2', isHost: false },
+      { id: '3', name: 'Participant 3', isHost: false }
+    ])
+  ].slice(0, participantCount)
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -57,20 +107,27 @@ export default function SessionView({ session, onEndSession, onLeaveSession }: S
                 <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
                 <span>LIVE</span>
                 <span>•</span>
-                <span>{session.participants} participants</span>
+                <span>{participantCount} participants</span>
+                {session.type === 'mock' && session.mockConfig && (
+                  <>
+                    <span>•</span>
+                    <Clock className="w-3 h-3" />
+                    <span>{formatTime(timeElapsed)}</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
           
           <div className="flex items-center gap-2">
-            {session.privacy !== 'public' && (
+            {session.type !== 'public' && (
               <Button variant="outline" size="sm" onClick={handleCopyInviteLink} className="gap-2">
                 <Copy className="w-4 h-4" />
                 Copy Link
               </Button>
             )}
-            <Badge variant={session.privacy === 'public' ? 'default' : 'secondary'}>
-              {session.privacy}
+            <Badge variant={session.type === 'public' ? 'default' : 'secondary'}>
+              {session.type}
             </Badge>
           </div>
         </div>
@@ -89,10 +146,10 @@ export default function SessionView({ session, onEndSession, onLeaveSession }: S
                     <div className="text-center">
                       <Avatar className="w-24 h-24 mx-auto mb-4">
                         <AvatarFallback className="text-2xl">
-                          {session.hostName.charAt(0).toUpperCase()}
+                          {(user?.displayName || 'You').charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
-                      <p className="text-white font-medium">{session.hostName}</p>
+                      <p className="text-white font-medium">{user?.displayName || 'You'}</p>
                     </div>
                   ) : (
                     <div className="text-center text-white">
@@ -175,58 +232,98 @@ export default function SessionView({ session, onEndSession, onLeaveSession }: S
 
         {/* Sidebar */}
         <div className="w-80 border-l bg-card">
-          <div className="p-4 border-b">
-            <h3 className="font-semibold flex items-center gap-2">
-              <Users className="w-4 h-4" />
-              Participants ({mockParticipants.length})
-            </h3>
-          </div>
-          
-          <div className="flex-1 overflow-auto">
-            <div className="p-4 space-y-3">
-              {mockParticipants.map((participant) => (
-                <div key={participant.id} className="flex items-center gap-3">
-                  <Avatar className="w-8 h-8">
-                    <AvatarFallback>
-                      {participant.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">
-                      {participant.name}
-                      {participant.isHost && (
-                        <Badge variant="outline" className="ml-2 text-xs">Host</Badge>
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <div className="w-2 h-2 bg-green-500 rounded-full" />
-                  </div>
-                </div>
-              ))}
-            </div>
-            
-            <Separator className="my-4" />
-            
-            <div className="p-4">
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Session Type:</span>
-                  <span className="capitalize">{session.privacy}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Duration:</span>
-                  <span>12:34</span>
-                </div>
-                {session.privacy === 'interview' && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Recording:</span>
-                    <Badge variant="destructive" className="text-xs">REC</Badge>
+          {session.type === 'mock' ? (
+            // Mock Interview Sidebar with Notes
+            <div className="flex flex-col h-full">
+              <div className="p-4 border-b">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Note className="w-4 h-4" />
+                  Interview Notes
+                </h3>
+                {session.mockConfig && (
+                  <div className="flex gap-2 mt-2">
+                    {session.mockConfig.roles.map((role: string) => (
+                      <Badge key={role} variant="outline" className="text-xs">
+                        {role}
+                      </Badge>
+                    ))}
                   </div>
                 )}
               </div>
+              
+              <div className="flex-1 p-4">
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Take notes during the interview..."
+                  className="h-full resize-none"
+                />
+              </div>
+              
+              <div className="p-4 border-t">
+                <Button onClick={exportNotes} variant="outline" className="w-full gap-2" size="sm">
+                  <Note className="w-4 h-4" />
+                  Export Notes
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : (
+            // Regular Participants Sidebar
+            <>
+              <div className="p-4 border-b">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Users className="w-4 h-4" />
+                  Participants ({mockParticipants.length})
+                </h3>
+              </div>
+              
+              <div className="flex-1 overflow-auto">
+                <div className="p-4 space-y-3">
+                  {mockParticipants.map((participant) => (
+                    <div key={participant.id} className="flex items-center gap-3">
+                      <Avatar className="w-8 h-8">
+                        <AvatarFallback>
+                          {participant.name.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {participant.name}
+                          {participant.isHost && (
+                            <Badge variant="outline" className="ml-2 text-xs">Host</Badge>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 bg-green-500 rounded-full" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                
+                <Separator className="my-4" />
+                
+                <div className="p-4">
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Session Type:</span>
+                      <span className="capitalize">{session.type}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Duration:</span>
+                      <span>{formatTime(timeElapsed)}</span>
+                    </div>
+                    {session.type === 'mock' && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Recording:</span>
+                        <Badge variant="destructive" className="text-xs">REC</Badge>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

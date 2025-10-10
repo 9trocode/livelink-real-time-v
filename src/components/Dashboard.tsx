@@ -21,7 +21,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
         </div>
         <h3 className="text-lg font-semibold mb-2">No sessions yet</h3>
         <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-          Start your first live session to connect with others. You can create public streams, 
+          Start your first session to connect with others. You can create public streams, 
           private events, or mock interviews.
         </p>
         <Button onClick={onCreateSession} className="gap-2">
@@ -41,11 +41,11 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
     }
   }
 
-  const getPrivacyBadge = (privacy: Session['privacy']) => {
-    switch (privacy) {
+  const getTypeBadge = (type: Session['type']) => {
+    switch (type) {
       case 'public': return <Badge variant="default">Public</Badge>
       case 'private': return <Badge variant="secondary">Private</Badge>
-      case 'interview': return <Badge variant="outline">Interview</Badge>
+      case 'mock': return <Badge variant="outline">Interview</Badge>
     }
   }
 
@@ -54,7 +54,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">My Sessions</h2>
-          <p className="text-muted-foreground">Manage your live video sessions</p>
+          <p className="text-muted-foreground">Manage your video sessions</p>
         </div>
         <Button onClick={onCreateSession} className="gap-2">
           <Plus className="w-4 h-4" />
@@ -77,10 +77,10 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
               </div>
               
               <div className="flex items-center gap-2">
-                {getPrivacyBadge(session.privacy)}
+                {getTypeBadge(session.type)}
                 <Badge variant="outline" className="gap-1">
                   <Users className="w-3 h-3" />
-                  {session.participants}/{session.maxParticipants}
+                  {Array.isArray(session.participants) ? session.participants.length : 0}/{session.maxParticipants}
                 </Badge>
               </div>
             </CardHeader>
@@ -110,7 +110,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
                   </Button>
                 )}
                 
-                {session.privacy !== 'private' && (
+                {session.type !== 'private' && (
                   <Button variant="outline" size="sm">
                     <Share className="w-4 h-4" />
                   </Button>
