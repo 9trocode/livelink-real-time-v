@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
-import { Plus, Video, Users } from '@phosphor-icons/react'
+import { Plus, Video, Users, Wrench } from '@phosphor-icons/react'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { toast } from 'sonner'
 import Dashboard from './components/Dashboard'
@@ -11,6 +11,7 @@ import CreateSessionDialog from './components/CreateSessionDialog'
 import SessionView from './components/SessionView'
 import VideoSessionView from './components/VideoSessionView'
 import LoginDialog from './components/LoginDialog'
+import { DebugPanel } from './components/DebugPanel'
 import { sessionService } from '@/lib/sessions'
 
 export type Session = {
@@ -230,7 +231,7 @@ function AppContent() {
 
       <main className="container mx-auto px-4 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid grid-cols-2 w-full max-w-md">
+          <TabsList className="grid grid-cols-3 w-full max-w-lg">
             <TabsTrigger value="dashboard" className="gap-2">
               <Video className="w-4 h-4" />
               My Sessions
@@ -238,6 +239,10 @@ function AppContent() {
             <TabsTrigger value="browse" className="gap-2">
               <Users className="w-4 h-4" />
               Browse Public
+            </TabsTrigger>
+            <TabsTrigger value="debug" className="gap-2">
+              <Wrench className="w-4 h-4" />
+              Debug
             </TabsTrigger>
           </TabsList>
 
@@ -254,6 +259,12 @@ function AppContent() {
               sessions={publicSessions} 
               onJoinSession={handleJoinSession}
             />
+          </TabsContent>
+
+          <TabsContent value="debug">
+            <div className="flex justify-center">
+              <DebugPanel />
+            </div>
           </TabsContent>
         </Tabs>
       </main>

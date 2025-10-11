@@ -106,7 +106,19 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
       } catch (error) {
         console.error('Error initializing room:', error)
         setIsConnecting(false)
-        toast.error('Failed to connect to video session')
+        
+        // More specific error handling
+        if (error instanceof Error) {
+          if (error.message.includes('getUserMedia') || error.message.includes('camera') || error.message.includes('microphone')) {
+            toast.error('Please allow camera and microphone access to join the video session')
+          } else if (error.message.includes('signaling') || error.message.includes('WebSocket')) {
+            toast.error('Unable to connect to video service. Please check your internet connection.')
+          } else {
+            toast.error('Failed to connect to video session: ' + error.message)
+          }
+        } else {
+          toast.error('Failed to connect to video session')
+        }
       }
     }
 
@@ -115,7 +127,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
     // Cleanup on unmount
     return () => {
       if (room) {
-        room.leave()
+        room.leave().catch(console.error)
       }
       if (localStream) {
         localStream.getTracks().forEach(track => track.stop())

@@ -78,6 +78,7 @@ export class WebRTCRoom implements Room {
   }
 
   async join(localMedia: MediaStream): Promise<void> {
+    console.log(`Joining room ${this.id} as ${this.displayName}`);
     this.localStream = localMedia;
     
     // Create local participant
@@ -100,8 +101,22 @@ export class WebRTCRoom implements Room {
       }
     });
 
-    // Connect to signaling server
-    await this.connectSignaling();
+    // Connect to signaling server with timeout and retry
+    let retries = 3;
+    while (retries > 0) {
+      try {
+        await this.connectSignaling();
+        break;
+      } catch (error) {
+        retries--;
+        console.warn(`Signaling connection failed, ${retries} retries left`, error);
+        if (retries === 0) {
+          throw new Error('Failed to connect to signaling server after multiple attempts');
+        }
+        // Wait before retry
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    }
     
     // Join the room
     this.sendSignalingMessage({
@@ -117,7 +132,13 @@ export class WebRTCRoom implements Room {
 
   private async connectSignaling(): Promise<void> {
     return new Promise((resolve, reject) => {
-      const wsUrl = `ws://localhost:3001/ws`;
+      // Use environment variable or default to localhost:3001 for WebSocket signaling
+      const wsPort = import.meta.env.VITE_WS_PORT || '3001';
+      const wsHost = import.meta.env.VITE_WS_HOST || 'localhost';
+      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${wsProtocol}//${wsHost}:${wsPort}`;
+      
+      console.log(`Connecting to WebSocket signaling server at ${wsUrl}`);
       this.ws = new WebSocket(wsUrl);
 
       this.ws.onopen = () => {
@@ -127,7 +148,7 @@ export class WebRTCRoom implements Room {
 
       this.ws.onerror = (error) => {
         console.error('WebSocket error:', error);
-        reject(error);
+        reject(new Error('Failed to connect to signaling server'));
       };
 
       this.ws.onmessage = (event) => {
@@ -334,6 +355,10 @@ export class WebRTCRoom implements Room {
   private sendSignalingMessage(message: SignalingMessage): void {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(message));
+    } else {
+      console.warn('WebSocket not connected, cannot send message:', message.type);
+      // For development, we could store messages and retry when reconnected
+      // or implement a fallback mechanism
     }
   }
 

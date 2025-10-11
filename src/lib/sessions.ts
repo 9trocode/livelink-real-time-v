@@ -11,125 +11,211 @@ export interface CreateSessionData {
   };
 }
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+// Helper function to get auth token from KV
+const getAuthToken = async (): Promise<string | null> => {
+  try {
+    return await window.spark.kv.get<string>('echolive_auth_token') || null;
+  } catch (error) {
+    console.error('Error getting auth token:', error);
+    return null;
+  }
+};
+
+// Helper function to make authenticated API calls
+const apiCall = async (endpoint: string, options: RequestInit = {}) => {
+  const token = await getAuthToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token && { 'Authorization': `Bearer ${token}` }),
+    ...options.headers,
+  };
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Request failed' }));
+    throw new Error(error.message || `HTTP ${response.status}`);
+  }
+
+  return response.json();
+};
+
 export const sessionService = {
   async createSession(sessionData: CreateSessionData, hostId: string): Promise<Session> {
-    const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const inviteCode = sessionData.type === 'private' ? 
-      Math.random().toString(36).substr(2, 8).toUpperCase() : undefined;
-    
-    const session: Session = {
-      id: sessionId,
-      title: sessionData.title,
-      type: sessionData.type,
-      hostId,
-      participants: [hostId],
-      maxParticipants: sessionData.maxParticipants,
-      status: 'waiting',
-      createdAt: Date.now(),
-      inviteCode,
-      description: sessionData.description,
-      mockConfig: sessionData.mockConfig
-    };
+    try {
+      // Create session via API
+      const response = await apiCall('/sessions', {
+        method: 'POST',
+        body: JSON.stringify(sessionData),
+      });
 
-    // Store session in KV
-    await window.spark.kv.set(`session_${sessionId}`, session);
-    
-    // Add to active sessions list
-    const activeSessions = await window.spark.kv.get<string[]>('active_sessions') || [];
-    await window.spark.kv.set('active_sessions', [...activeSessions, sessionId]);
-    
-    // Add to user's sessions
-    const userSessions = await window.spark.kv.get<string[]>(`user_sessions_${hostId}`) || [];
-    await window.spark.kv.set(`user_sessions_${hostId}`, [...userSessions, sessionId]);
+      const session: Session = {
+        id: response.session.id,
+        title: response.session.title,
+        type: response.session.type,
+        hostId: response.session.hostId,
+        participants: response.session.participants || [hostId],
+        maxParticipants: response.session.maxParticipants,
+        status: response.session.status,
+        createdAt: response.session.createdAt,
+        inviteCode: response.session.inviteCode,
+        description: response.session.description,
+        mockConfig: response.session.mockConfig
+      };
 
-    return session;
+      // Store session locally for quick access
+      await window.spark.kv.set(`local_session_${session.id}`, session);
+      
+      // Add to user's local sessions list
+      const userSessions = await window.spark.kv.get<string[]>(`user_sessions_${hostId}`) || [];
+      if (!userSessions.includes(session.id)) {
+        await window.spark.kv.set(`user_sessions_${hostId}`, [...userSessions, session.id]);
+      }
+
+      return session;
+    } catch (error) {
+      console.error('Failed to create session:', error);
+      throw error;
+    }
   },
 
   async getSession(sessionId: string): Promise<Session | null> {
-    return await window.spark.kv.get<Session>(`session_${sessionId}`) || null;
+    try {
+      // Try local cache first
+      const cachedSession = await window.spark.kv.get<Session>(`local_session_${sessionId}`);
+      if (cachedSession) {
+        return cachedSession;
+      }
+
+      // Fetch from API
+      const response = await apiCall(`/sessions/${sessionId}`);
+      const session = response.session;
+      
+      // Cache locally
+      await window.spark.kv.set(`local_session_${sessionId}`, session);
+      
+      return session;
+    } catch (error) {
+      console.error('Failed to get session:', error);
+      return null;
+    }
   },
 
   async joinSession(sessionId: string, userId: string, inviteCode?: string): Promise<void> {
-    const session = await this.getSession(sessionId);
-    if (!session) {
-      throw new Error('Session not found');
-    }
+    try {
+      await apiCall(`/sessions/${sessionId}/join`, {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode }),
+      });
 
-    if (session.type === 'private' && session.inviteCode !== inviteCode) {
-      throw new Error('Invalid invite code');
-    }
-
-    if (session.participants.length >= session.maxParticipants) {
-      throw new Error('Session is full');
-    }
-
-    if (session.participants.includes(userId)) {
-      return; // Already joined
-    }
-
-    const updatedSession: Session = {
-      ...session,
-      participants: [...session.participants, userId],
-      status: 'live'
-    };
-
-    await window.spark.kv.set(`session_${sessionId}`, updatedSession);
-    
-    // Add to user's sessions
-    const userSessions = await window.spark.kv.get<string[]>(`user_sessions_${userId}`) || [];
-    if (!userSessions.includes(sessionId)) {
-      await window.spark.kv.set(`user_sessions_${userId}`, [...userSessions, sessionId]);
+      // Update local cache
+      const session = await this.getSession(sessionId);
+      if (session && !session.participants.includes(userId)) {
+        const updatedSession = {
+          ...session,
+          participants: [...session.participants, userId],
+          status: 'live' as const
+        };
+        await window.spark.kv.set(`local_session_${sessionId}`, updatedSession);
+        
+        // Add to user's sessions
+        const userSessions = await window.spark.kv.get<string[]>(`user_sessions_${userId}`) || [];
+        if (!userSessions.includes(sessionId)) {
+          await window.spark.kv.set(`user_sessions_${userId}`, [...userSessions, sessionId]);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to join session:', error);
+      throw error;
     }
   },
 
   async endSession(sessionId: string): Promise<void> {
-    const session = await this.getSession(sessionId);
-    if (!session) {
-      throw new Error('Session not found');
+    try {
+      await apiCall(`/sessions/${sessionId}`, {
+        method: 'DELETE',
+      });
+
+      // Update local cache
+      const session = await window.spark.kv.get<Session>(`local_session_${sessionId}`);
+      if (session) {
+        const updatedSession = { ...session, status: 'ended' as const };
+        await window.spark.kv.set(`local_session_${sessionId}`, updatedSession);
+      }
+    } catch (error) {
+      console.error('Failed to end session:', error);
+      throw error;
     }
-
-    const updatedSession: Session = {
-      ...session,
-      status: 'ended'
-    };
-
-    await window.spark.kv.set(`session_${sessionId}`, updatedSession);
-    
-    // Remove from active sessions
-    const activeSessions = await window.spark.kv.get<string[]>('active_sessions') || [];
-    const filteredSessions = activeSessions.filter(id => id !== sessionId);
-    await window.spark.kv.set('active_sessions', filteredSessions);
   },
 
   async getUserSessions(userId: string): Promise<Session[]> {
-    const userSessionIds = await window.spark.kv.get<string[]>(`user_sessions_${userId}`) || [];
-    const sessions: Session[] = [];
-    
-    for (const sessionId of userSessionIds) {
-      const session = await this.getSession(sessionId);
-      if (session) {
-        sessions.push(session);
+    try {
+      // Get user's session IDs from local storage
+      const userSessionIds = await window.spark.kv.get<string[]>(`user_sessions_${userId}`) || [];
+      const sessions: Session[] = [];
+      
+      // Fetch each session (will use cache where available)
+      for (const sessionId of userSessionIds) {
+        const session = await this.getSession(sessionId);
+        if (session) {
+          sessions.push(session);
+        }
       }
+      
+      // Sort by creation time (newest first)
+      return sessions.sort((a, b) => {
+        const aTime = typeof a.createdAt === 'number' ? a.createdAt : new Date(a.createdAt).getTime();
+        const bTime = typeof b.createdAt === 'number' ? b.createdAt : new Date(b.createdAt).getTime();
+        return bTime - aTime;
+      });
+    } catch (error) {
+      console.error('Failed to get user sessions:', error);
+      return [];
     }
-    
-    return sessions.sort((a, b) => {
-      const aTime = typeof a.createdAt === 'number' ? a.createdAt : new Date(a.createdAt).getTime();
-      const bTime = typeof b.createdAt === 'number' ? b.createdAt : new Date(b.createdAt).getTime();
-      return bTime - aTime;
-    });
   },
 
   async getActiveSessions(): Promise<Session[]> {
-    const activeSessionIds = await window.spark.kv.get<string[]>('active_sessions') || [];
-    const sessions: Session[] = [];
-    
-    for (const sessionId of activeSessionIds) {
-      const session = await this.getSession(sessionId);
-      if (session && session.status === 'live') {
-        sessions.push(session);
-      }
+    try {
+      const response = await apiCall('/sessions');
+      return response.sessions.filter((session: Session) => 
+        session.type === 'public' && session.status === 'live'
+      );
+    } catch (error) {
+      console.error('Failed to get active sessions:', error);
+      return [];
     }
-    
-    return sessions;
+  },
+
+  // Helper method to create auth token for backend communication
+  async createAuthToken(user: { id: string; displayName: string }): Promise<string> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/guest`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ displayName: user.displayName }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create auth token');
+      }
+
+      const data = await response.json();
+      const token = data.token;
+      
+      // Store token for API calls
+      await window.spark.kv.set('echolive_auth_token', token);
+      
+      return token;
+    } catch (error) {
+      console.error('Failed to create auth token:', error);
+      throw error;
+    }
   }
 };
