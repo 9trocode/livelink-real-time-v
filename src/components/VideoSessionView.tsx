@@ -1,0 +1,538 @@
+import { useState, useEffect, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
+import { 
+  Video, 
+  VideoCamera, 
+  Microphone, 
+  MicrophoneSlash,
+  Monitor,
+  PhoneDisconnect,
+  Users,
+  Copy,
+  ArrowLeft,
+  Clock,
+  Note,
+  Eye,
+  EyeSlash
+} from '@phosphor-icons/react'
+import { toast } from 'sonner'
+import { useAuth } from '@/lib/auth'
+import { joinRoom, getUserMedia, type Room, type Participant } from '@/lib/realtime'
+import type { Session } from '../App'
+
+interface VideoSessionViewProps {
+  session: Session
+  onEndSession: () => void
+  onLeaveSession: () => void
+}
+
+export default function VideoSessionView({ session, onEndSession, onLeaveSession }: VideoSessionViewProps) {
+  const { user } = useAuth()
+  const [room, setRoom] = useState<Room | null>(null)
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
+  const [isMuted, setIsMuted] = useState(false)
+  const [isCameraOff, setIsCameraOff] = useState(false)
+  const [isScreenSharing, setIsScreenSharing] = useState(false)
+  const [notes, setNotes] = useState('')
+  const [timeElapsed, setTimeElapsed] = useState(0)
+  const [participants, setParticipants] = useState<Participant[]>([])
+  const [isConnecting, setIsConnecting] = useState(true)
+  
+  const localVideoRef = useRef<HTMLVideoElement>(null)
+  const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map())
+
+  // Initialize WebRTC connection
+  useEffect(() => {
+    const initializeRoom = async () => {
+      if (!user) return
+
+      try {
+        setIsConnecting(true)
+        
+        // Get user media
+        const media = await getUserMedia({ video: true, audio: true })
+        setLocalStream(media)
+        
+        // Display local video
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = media
+        }
+
+        // Join room with WebRTC
+        const webRTCRoom = await joinRoom(session.id, media, {
+          id: user.id,
+          displayName: user.displayName,
+          isHost: session.hostId === user.id
+        })
+
+        setRoom(webRTCRoom)
+
+        // Set up event handlers
+        webRTCRoom.onParticipantJoined = (participant) => {
+          console.log('Participant joined:', participant.displayName)
+          setParticipants(prev => [...prev, participant])
+          toast.success(`${participant.displayName} joined the session`)
+        }
+
+        webRTCRoom.onParticipantLeft = (participant) => {
+          console.log('Participant left:', participant.displayName)
+          setParticipants(prev => prev.filter(p => p.id !== participant.id))
+          toast.info(`${participant.displayName} left the session`)
+          
+          // Clean up remote video ref
+          remoteVideoRefs.current.delete(participant.id)
+        }
+
+        webRTCRoom.onTrackAdded = (track, participant) => {
+          console.log('Track added:', track.kind, 'from', participant.displayName)
+          
+          if (track.kind === 'video') {
+            // Find or create video element for this participant
+            const videoElement = remoteVideoRefs.current.get(participant.id)
+            if (videoElement) {
+              videoElement.srcObject = track.stream
+            }
+          }
+        }
+
+        setIsConnecting(false)
+        toast.success('Connected to video session')
+
+      } catch (error) {
+        console.error('Error initializing room:', error)
+        setIsConnecting(false)
+        toast.error('Failed to connect to video session')
+      }
+    }
+
+    initializeRoom()
+
+    // Cleanup on unmount
+    return () => {
+      if (room) {
+        room.leave()
+      }
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop())
+      }
+    }
+  }, [session.id, user])
+
+  // Timer for mock interviews
+  useEffect(() => {
+    if (session.type === 'mock' && session.mockConfig) {
+      const interval = setInterval(() => {
+        setTimeElapsed(prev => prev + 1)
+      }, 1000)
+
+      return () => clearInterval(interval)
+    }
+  }, [session.type, session.mockConfig])
+
+  const handleToggleAudio = async () => {
+    if (room && localStream) {
+      const newMutedState = !isMuted
+      setIsMuted(newMutedState)
+      await room.toggleAudio(!newMutedState)
+      
+      localStream.getAudioTracks().forEach(track => {
+        track.enabled = !newMutedState
+      })
+      
+      toast.success(newMutedState ? 'Microphone muted' : 'Microphone unmuted')
+    }
+  }
+
+  const handleToggleVideo = async () => {
+    if (room && localStream) {
+      const newCameraState = !isCameraOff
+      setIsCameraOff(newCameraState)
+      await room.toggleVideo(!newCameraState)
+      
+      localStream.getVideoTracks().forEach(track => {
+        track.enabled = !newCameraState
+      })
+      
+      toast.success(newCameraState ? 'Camera disabled' : 'Camera enabled')
+    }
+  }
+
+  const handleScreenShare = async () => {
+    try {
+      if (!isScreenSharing) {
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true
+        })
+        
+        // Replace video track with screen share
+        if (room && localStream) {
+          const videoTrack = screenStream.getVideoTracks()[0]
+          await room.addTrack(videoTrack)
+          
+          // Update local display
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = screenStream
+          }
+          
+          setIsScreenSharing(true)
+          toast.success('Screen sharing started')
+          
+          // Handle screen share end
+          videoTrack.onended = () => {
+            handleStopScreenShare()
+          }
+        }
+      } else {
+        handleStopScreenShare()
+      }
+    } catch (error) {
+      console.error('Error sharing screen:', error)
+      toast.error('Failed to share screen')
+    }
+  }
+
+  const handleStopScreenShare = async () => {
+    if (localStream && localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream
+      setIsScreenSharing(false)
+      toast.success('Screen sharing stopped')
+    }
+  }
+
+  const handleLeave = async () => {
+    try {
+      if (room) {
+        await room.leave()
+      }
+      onLeaveSession()
+    } catch (error) {
+      console.error('Error leaving session:', error)
+      onLeaveSession()
+    }
+  }
+
+  const handleEndSession = async () => {
+    try {
+      if (room) {
+        await room.leave()
+      }
+      onEndSession()
+    } catch (error) {
+      console.error('Error ending session:', error)
+      onEndSession()
+    }
+  }
+
+  const handleCopyInviteLink = () => {
+    const link = `${window.location.origin}/join/${session.id}${session.inviteCode ? `?code=${session.inviteCode}` : ''}`
+    navigator.clipboard.writeText(link)
+    toast.success('Invite link copied to clipboard')
+  }
+
+  const formatTime = (seconds: number) => {
+    const hrs = Math.floor(seconds / 3600)
+    const mins = Math.floor((seconds % 3600) / 60)
+    const secs = seconds % 60
+    
+    if (hrs > 0) {
+      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+    }
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  const exportNotes = () => {
+    const content = `# ${session.title} - Interview Notes\n\nDate: ${new Date().toLocaleDateString()}\nDuration: ${formatTime(timeElapsed)}\n\n${notes}`
+    const blob = new Blob([content], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${session.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_notes.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success('Notes exported successfully')
+  }
+
+  const allParticipants = room?.localParticipant ? [room.localParticipant, ...participants] : participants
+  const participantCount = allParticipants.length
+
+  if (isConnecting) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Connecting to video session...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      {/* Header */}
+      <header className="bg-card border-b px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="sm" onClick={handleLeave} className="gap-2">
+              <ArrowLeft className="w-4 h-4" />
+              Leave
+            </Button>
+            <div>
+              <h1 className="font-semibold">{session.title}</h1>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                <span>LIVE</span>
+                <span>•</span>
+                <span>{participantCount} participants</span>
+                {session.type === 'mock' && session.mockConfig && (
+                  <>
+                    <span>•</span>
+                    <Clock className="w-3 h-3" />
+                    <span>{formatTime(timeElapsed)}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            {session.type !== 'public' && (
+              <Button variant="outline" size="sm" onClick={handleCopyInviteLink} className="gap-2">
+                <Copy className="w-4 h-4" />
+                Copy Link
+              </Button>
+            )}
+            <Badge variant={session.type === 'public' ? 'default' : 'secondary'}>
+              {session.type}
+            </Badge>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex-1 flex">
+        {/* Video Area */}
+        <div className="flex-1 p-4">
+          <div className="grid gap-4 h-full">
+            {/* Main Video */}
+            <Card className="flex-1 min-h-0">
+              <CardContent className="p-4 h-full">
+                <div className="h-full bg-gray-900 rounded-lg relative overflow-hidden">
+                  <video
+                    ref={localVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover"
+                  />
+                  
+                  {isCameraOff && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-gray-900">
+                      <div className="text-center text-white">
+                        <Avatar className="w-24 h-24 mx-auto mb-4">
+                          <AvatarFallback className="text-2xl">
+                            {(user?.displayName || 'You').charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <p className="font-medium">{user?.displayName || 'You'}</p>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Video Controls Overlay */}
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <div className="flex items-center justify-center gap-3">
+                      <Button
+                        size="sm"
+                        variant={isMuted ? "destructive" : "secondary"}
+                        onClick={handleToggleAudio}
+                        className="rounded-full w-12 h-12"
+                      >
+                        {isMuted ? (
+                          <MicrophoneSlash className="w-5 h-5" />
+                        ) : (
+                          <Microphone className="w-5 h-5" />
+                        )}
+                      </Button>
+                      
+                      <Button
+                        size="sm"
+                        variant={isCameraOff ? "destructive" : "secondary"}
+                        onClick={handleToggleVideo}
+                        className="rounded-full w-12 h-12"
+                      >
+                        {isCameraOff ? (
+                          <EyeSlash className="w-5 h-5" />
+                        ) : (
+                          <Video className="w-5 h-5" />
+                        )}
+                      </Button>
+                      
+                      <Button
+                        size="sm"
+                        variant={isScreenSharing ? "default" : "secondary"}
+                        onClick={handleScreenShare}
+                        className="rounded-full w-12 h-12"
+                      >
+                        <Monitor className="w-5 h-5" />
+                      </Button>
+                      
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={handleEndSession}
+                        className="rounded-full w-12 h-12"
+                      >
+                        <PhoneDisconnect className="w-5 h-5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Remote Participant Videos */}
+            {participants.length > 0 && (
+              <div className="grid grid-cols-3 md:grid-cols-6 gap-2 max-h-32">
+                {participants.map((participant) => (
+                  <Card key={participant.id} className="aspect-video">
+                    <CardContent className="p-2 h-full">
+                      <div className="h-full bg-gray-800 rounded flex items-center justify-center relative">
+                        <video
+                          ref={(el) => {
+                            if (el) {
+                              remoteVideoRefs.current.set(participant.id, el)
+                              // Set stream if available
+                              const stream = room?.getRemoteStream?.(participant.id)
+                              if (stream) {
+                                el.srcObject = stream
+                              }
+                            }
+                          }}
+                          autoPlay
+                          playsInline
+                          className="w-full h-full object-cover rounded"
+                        />
+                        <div className="absolute bottom-1 left-1 right-1">
+                          <p className="text-white text-xs truncate bg-black bg-opacity-50 px-1 rounded">
+                            {participant.displayName}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sidebar */}
+        <div className="w-80 border-l bg-card">
+          {session.type === 'mock' ? (
+            // Mock Interview Sidebar with Notes
+            <div className="flex flex-col h-full">
+              <div className="p-4 border-b">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Note className="w-4 h-4" />
+                  Interview Notes
+                </h3>
+                {session.mockConfig && (
+                  <div className="flex gap-2 mt-2">
+                    {session.mockConfig.roles.map((role: string) => (
+                      <Badge key={role} variant="outline" className="text-xs">
+                        {role}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+              
+              <div className="flex-1 p-4">
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Take notes during the interview..."
+                  className="h-full resize-none"
+                />
+              </div>
+              
+              <div className="p-4 border-t">
+                <Button onClick={exportNotes} variant="outline" className="w-full gap-2" size="sm">
+                  <Note className="w-4 h-4" />
+                  Export Notes
+                </Button>
+              </div>
+            </div>
+          ) : (
+            // Regular Participants Sidebar
+            <>
+              <div className="p-4 border-b">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Users className="w-4 h-4" />
+                  Participants ({participantCount})
+                </h3>
+              </div>
+              
+              <div className="flex-1 overflow-auto">
+                <div className="p-4 space-y-3">
+                  {allParticipants.map((participant) => (
+                    <div key={participant.id} className="flex items-center gap-3">
+                      <Avatar className="w-8 h-8">
+                        <AvatarFallback>
+                          {participant.displayName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">
+                          {participant.displayName}
+                          {participant.isHost && (
+                            <Badge variant="outline" className="ml-2 text-xs">Host</Badge>
+                          )}
+                          {participant.id === user?.id && (
+                            <span className="ml-2 text-xs text-muted-foreground">(You)</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 bg-green-500 rounded-full" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                
+                <Separator className="my-4" />
+                
+                <div className="p-4">
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Session Type:</span>
+                      <span className="capitalize">{session.type}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Duration:</span>
+                      <span>{formatTime(timeElapsed)}</span>
+                    </div>
+                    {(session.type as string) === 'mock' && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Recording:</span>
+                        <Badge variant="destructive" className="text-xs">REC</Badge>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

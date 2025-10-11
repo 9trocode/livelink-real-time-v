@@ -313,7 +313,7 @@ export default function SessionView({ session, onEndSession, onLeaveSession }: S
                       <span className="text-muted-foreground">Duration:</span>
                       <span>{formatTime(timeElapsed)}</span>
                     </div>
-                    {session.type === 'mock' && (
+                    {(session.type as string) === 'mock' && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Recording:</span>
                         <Badge variant="destructive" className="text-xs">REC</Badge>

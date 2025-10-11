@@ -9,6 +9,7 @@ import Dashboard from './components/Dashboard'
 import SessionBrowser from './components/SessionBrowser'
 import CreateSessionDialog from './components/CreateSessionDialog'
 import SessionView from './components/SessionView'
+import VideoSessionView from './components/VideoSessionView'
 import LoginDialog from './components/LoginDialog'
 import { sessionsAPI } from '@/lib/api'
 
@@ -137,7 +138,7 @@ function AppContent() {
 
   if (selectedSession) {
     return (
-      <SessionView 
+      <VideoSessionView 
         session={selectedSession} 
         onEndSession={handleEndSession}
         onLeaveSession={() => setSelectedSession(null)}

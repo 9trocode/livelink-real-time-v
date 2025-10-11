@@ -2,14 +2,21 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createServer } from 'http';
 import authRoutes from './api/auth.js';
 import sessionRoutes from './api/sessions.js';
+import { SignalingServer } from './realtime/signaling.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+const server = createServer(app);
 const PORT = process.env.PORT || 3000;
+const WS_PORT = process.env.WS_PORT || 3001;
+
+// Initialize WebSocket signaling server
+const signalingServer = new SignalingServer(Number(WS_PORT));
 
 // Middleware
 app.use(cors({
@@ -25,10 +32,15 @@ app.set('trust proxy', 1);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
+  const stats = signalingServer.getSessionStats();
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
-    version: process.env.npm_package_version || '1.0.0'
+    version: process.env.npm_package_version || '1.0.0',
+    signaling: {
+      activeSessions: stats.sessionCount,
+      totalParticipants: stats.totalParticipants
+    }
   });
 });
 
@@ -79,8 +91,9 @@ process.on('SIGINT', () => {
 });
 
 // Start server
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`🚀 EchoLive server running on port ${PORT}`);
+  console.log(`🔗 WebSocket signaling server running on port ${WS_PORT}`);
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
   
   if (process.env.NODE_ENV === 'development') {
