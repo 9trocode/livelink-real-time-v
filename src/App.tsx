@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
@@ -11,7 +11,7 @@ import CreateSessionDialog from './components/CreateSessionDialog'
 import SessionView from './components/SessionView'
 import VideoSessionView from './components/VideoSessionView'
 import LoginDialog from './components/LoginDialog'
-import { sessionsAPI } from '@/lib/api'
+import { sessionService } from '@/lib/sessions'
 
 export type Session = {
   id: string
@@ -33,10 +33,40 @@ export type Session = {
 function AppContent() {
   const { user, isLoading } = useAuth()
   const [sessions, setSessions] = useState<Session[]>([])
+  const [publicSessions, setPublicSessions] = useState<Session[]>([])
   const [activeTab, setActiveTab] = useState('dashboard')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [selectedSession, setSelectedSession] = useState<Session | null>(null)
   const [loginDialogOpen, setLoginDialogOpen] = useState(false)
+
+  // Load user sessions when logged in
+  useEffect(() => {
+    if (user && !isLoading) {
+      sessionService.getUserSessions(user.id).then(userSessions => {
+        setSessions(userSessions);
+      }).catch(error => {
+        console.error('Failed to load user sessions:', error);
+      });
+    }
+  }, [user, isLoading]);
+
+  // Load public sessions for browse tab
+  useEffect(() => {
+    const loadPublicSessions = async () => {
+      try {
+        const activeSessions = await sessionService.getActiveSessions();
+        const publicOnly = activeSessions.filter(s => s.type === 'public');
+        setPublicSessions(publicOnly);
+      } catch (error) {
+        console.error('Failed to load public sessions:', error);
+      }
+    };
+
+    loadPublicSessions();
+    // Refresh every 30 seconds
+    const interval = setInterval(loadPublicSessions, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleCreateSession = async (sessionData: {
     type: 'public' | 'private' | 'mock'
@@ -45,17 +75,24 @@ function AppContent() {
     maxParticipants: number
     mockConfig?: any
   }) => {
+    if (!user) {
+      toast.error('Please log in to create a session');
+      return;
+    }
+
     try {
-      const response = await sessionsAPI.createSession(sessionData)
-      
-      const newSession: Session = {
-        ...response.session,
-        participants: response.session.participants || [user!.id]
-      }
+      const newSession = await sessionService.createSession(sessionData, user.id);
       
       setSessions(current => [...current, newSession])
       setCreateDialogOpen(false)
       setSelectedSession(newSession)
+      
+      // Refresh public sessions if this is a public session
+      if (newSession.type === 'public') {
+        const activeSessions = await sessionService.getActiveSessions();
+        const publicOnly = activeSessions.filter(s => s.type === 'public');
+        setPublicSessions(publicOnly);
+      }
       
       toast.success('Session created successfully!')
     } catch (error) {
@@ -65,8 +102,13 @@ function AppContent() {
   }
 
   const handleJoinSession = async (session: Session) => {
+    if (!user) {
+      toast.error('Please log in to join a session');
+      return;
+    }
+
     try {
-      await sessionsAPI.joinSession(session.id, session.inviteCode)
+      await sessionService.joinSession(session.id, user.id, session.inviteCode);
       
       // Update local session state
       setSessions(current => 
@@ -74,7 +116,7 @@ function AppContent() {
           s.id === session.id 
             ? { 
                 ...s, 
-                participants: [...s.participants, user!.id],
+                participants: [...s.participants, user.id],
                 status: 'live' as const
               }
             : s
@@ -83,21 +125,21 @@ function AppContent() {
       
       setSelectedSession({
         ...session,
-        participants: [...session.participants, user!.id],
+        participants: [...session.participants, user.id],
         status: 'live'
       })
       
       toast.success('Joined session successfully!')
     } catch (error) {
       console.error('Failed to join session:', error)
-      toast.error('Failed to join session. Please try again.')
+      toast.error(error instanceof Error ? error.message : 'Failed to join session. Please try again.')
     }
   }
 
   const handleEndSession = async () => {
     if (selectedSession) {
       try {
-        await sessionsAPI.endSession(selectedSession.id)
+        await sessionService.endSession(selectedSession.id);
         
         setSessions(current => 
           current.map(s => 
@@ -209,7 +251,7 @@ function AppContent() {
 
           <TabsContent value="browse">
             <SessionBrowser 
-              sessions={sessions.filter(s => s.type === 'public' && s.status === 'live')} 
+              sessions={publicSessions} 
               onJoinSession={handleJoinSession}
             />
           </TabsContent>

@@ -1,14 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authAPI } from './api';
 
 export interface User {
   id: string;
   displayName: string;
+  avatarUrl?: string;
+  email?: string;
+  isOwner?: boolean;
 }
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
   login: (displayName: string) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
@@ -16,75 +17,82 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const TOKEN_KEY = 'echolive_token';
-const USER_KEY = 'echolive_user';
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Initialize auth state from localStorage
   useEffect(() => {
-    const savedToken = localStorage.getItem(TOKEN_KEY);
-    const savedUser = localStorage.getItem(USER_KEY);
-
-    if (savedToken && savedUser) {
-      try {
-        const parsedUser = JSON.parse(savedUser);
-        setToken(savedToken);
-        setUser(parsedUser);
-        
-        // Verify token is still valid
-        authAPI.verifyToken()
-          .then(response => {
-            if (response.valid) {
-              setUser(response.user);
-            } else {
-              logout();
-            }
-          })
-          .catch(() => {
-            logout();
-          })
-          .finally(() => {
-            setIsLoading(false);
-          });
-      } catch (error) {
-        console.error('Error parsing saved user data:', error);
-        logout();
-        setIsLoading(false);
-      }
-    } else {
-      setIsLoading(false);
-    }
+    initializeAuth();
   }, []);
+
+  const initializeAuth = async () => {
+    try {
+      // First try to get Spark user (GitHub authenticated)
+      const sparkUser = await window.spark.user();
+      if (sparkUser && sparkUser.login) {
+        setUser({
+          id: sparkUser.id.toString(),
+          displayName: sparkUser.login,
+          avatarUrl: sparkUser.avatarUrl,
+          email: sparkUser.email,
+          isOwner: sparkUser.isOwner
+        });
+        setIsLoading(false);
+        return;
+      }
+
+      // If no Spark user, check for stored guest user
+      const guestUser = await window.spark.kv.get<User>('echolive_guest_user');
+      if (guestUser) {
+        setUser(guestUser);
+      }
+    } catch (error) {
+      console.error('Auth initialization error:', error);
+    }
+    setIsLoading(false);
+  };
 
   const login = async (displayName: string) => {
     try {
-      const response = await authAPI.createGuest(displayName);
+      // Try to get Spark user first
+      const sparkUser = await window.spark.user();
+      if (sparkUser && sparkUser.login) {
+        const user = {
+          id: sparkUser.id.toString(),
+          displayName: sparkUser.login,
+          avatarUrl: sparkUser.avatarUrl,
+          email: sparkUser.email,
+          isOwner: sparkUser.isOwner
+        };
+        setUser(user);
+        return;
+      }
+
+      // Create guest user if no GitHub auth
+      const guestUser: User = {
+        id: `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        displayName: displayName.trim()
+      };
       
-      setToken(response.token);
-      setUser(response.user);
-      
-      localStorage.setItem(TOKEN_KEY, response.token);
-      localStorage.setItem(USER_KEY, JSON.stringify(response.user));
+      await window.spark.kv.set('echolive_guest_user', guestUser);
+      setUser(guestUser);
     } catch (error) {
       console.error('Login error:', error);
-      throw error;
+      throw new Error('Failed to create user session');
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await window.spark.kv.delete('echolive_guest_user');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
     setUser(null);
-    setToken(null);
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
   };
 
   const value: AuthContextType = {
     user,
-    token,
     login,
     logout,
     isLoading,
