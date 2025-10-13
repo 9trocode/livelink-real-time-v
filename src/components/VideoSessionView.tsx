@@ -600,8 +600,9 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
               <div className="p-4 border-t">
                 <SessionRecorder
                   sessionId={session.id}
+                  sessionTitle={session.title}
                   isHost={userIsHost}
-                  localStream={localStream}
+                  stream={localStream || undefined}
                 />
               </div>
             </div>
@@ -675,8 +676,9 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
                 <div className="border-t">
                   <SessionRecorder
                     sessionId={session.id}
+                    sessionTitle={session.title}
                     isHost={userIsHost}
-                    localStream={localStream}
+                    stream={localStream || undefined}
                   />
                 </div>
               </div>

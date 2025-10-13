@@ -214,26 +214,38 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
+    <div className="min-h-screen gradient-bg">
+      {/* Modern glassmorphic header */}
+      <header className="sticky top-0 z-50 glass border-b border-white/10">
+        <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                <Video className="w-5 h-5 text-primary-foreground" />
+            <div className="flex items-center gap-4">
+              <div className="relative">
+                <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center shadow-lg shadow-primary/25">
+                  <Video className="w-5 h-5 text-white" />
+                </div>
+                <div className="absolute -inset-1 bg-gradient-to-br from-primary/50 to-accent/50 rounded-xl blur opacity-30 -z-10"></div>
               </div>
-              <h1 className="text-2xl font-bold text-foreground">EchoLive</h1>
+              <div>
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
+                  EchoLive
+                </h1>
+                <p className="text-xs text-white/60">Enterprise Video Platform</p>
+              </div>
             </div>
             
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
               {user ? (
                 <>
-                  <span className="text-sm text-muted-foreground">
-                    Welcome, {user.displayName}
-                  </span>
+                  <div className="text-right hidden md:block">
+                    <p className="text-sm font-medium text-white/90">
+                      {user.displayName}
+                    </p>
+                    <p className="text-xs text-white/60">Online</p>
+                  </div>
                   <Button 
                     onClick={handleCreateClick}
-                    className="gap-2"
+                    className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white shadow-lg shadow-primary/25 border-0 gap-2 px-6"
                   >
                     <Plus className="w-4 h-4" />
                     Start Session
@@ -242,7 +254,7 @@ function AppContent() {
               ) : (
                 <Button 
                   onClick={() => setLoginDialogOpen(true)}
-                  className="gap-2"
+                  className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white shadow-lg shadow-primary/25 border-0 gap-2 px-6"
                 >
                   <Plus className="w-4 h-4" />
                   Get Started
@@ -253,24 +265,35 @@ function AppContent() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid grid-cols-3 w-full max-w-lg">
-            <TabsTrigger value="dashboard" className="gap-2">
-              <Video className="w-4 h-4" />
-              My Sessions
-            </TabsTrigger>
-            <TabsTrigger value="browse" className="gap-2">
-              <Users className="w-4 h-4" />
-              Browse Public
-            </TabsTrigger>
-            <TabsTrigger value="debug" className="gap-2">
-              <Wrench className="w-4 h-4" />
-              Debug
-            </TabsTrigger>
-          </TabsList>
+      <main className="container mx-auto px-6 py-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
+          <div className="flex justify-center">
+            <TabsList className="glass-card p-1 gap-1 bg-white/5">
+              <TabsTrigger 
+                value="dashboard" 
+                className="gap-2 data-[state=active]:bg-white/10 data-[state=active]:text-white text-white/70"
+              >
+                <Video className="w-4 h-4" />
+                My Sessions
+              </TabsTrigger>
+              <TabsTrigger 
+                value="browse" 
+                className="gap-2 data-[state=active]:bg-white/10 data-[state=active]:text-white text-white/70"
+              >
+                <Users className="w-4 h-4" />
+                Browse Public
+              </TabsTrigger>
+              <TabsTrigger 
+                value="debug" 
+                className="gap-2 data-[state=active]:bg-white/10 data-[state=active]:text-white text-white/70"
+              >
+                <Wrench className="w-4 h-4" />
+                Debug
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-          <TabsContent value="dashboard">
+          <TabsContent value="dashboard" className="mt-8">
             <Dashboard 
               sessions={sessions} 
               onJoinSession={handleJoinSession}
@@ -278,14 +301,14 @@ function AppContent() {
             />
           </TabsContent>
 
-          <TabsContent value="browse">
+          <TabsContent value="browse" className="mt-8">
             <SessionBrowser 
               sessions={publicSessions} 
               onJoinSession={handleJoinSession}
             />
           </TabsContent>
 
-          <TabsContent value="debug">
+          <TabsContent value="debug" className="mt-8">
             <div className="flex justify-center">
               <DebugPanel />
             </div>

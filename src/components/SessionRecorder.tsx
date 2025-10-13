@@ -1,143 +1,129 @@
 import { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { 
   Record, 
   Stop, 
   Play, 
   Pause, 
-  Download,
-  FileVideo,
-  Warning,
-  CheckCircle,
-  Clock
+  Download, 
+  Clock,
+  HardDrive,
+  Warning
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { useKV } from '@github/spark/hooks'
 
-interface SessionRecorderProps {
-  sessionId: string
-  isHost: boolean
-  localStream?: MediaStream | null
-  onRecordingStateChange?: (isRecording: boolean) => void
-}
-
-export interface RecordingMetadata {
+interface Recording {
   id: string
   sessionId: string
-  filename: string
+  title: string
   duration: number
   size: number
   timestamp: number
-  type: 'video' | 'audio'
+  blob?: Blob
+  url?: string
 }
 
-export function SessionRecorder({ sessionId, isHost, localStream, onRecordingStateChange }: SessionRecorderProps) {
+interface SessionRecorderProps {
+  sessionId: string
+  sessionTitle: string
+  isHost: boolean
+  stream?: MediaStream
+  localStream?: MediaStream | null
+}
+
+export function SessionRecorder({ sessionId, sessionTitle, isHost, stream }: SessionRecorderProps) {
   const [isRecording, setIsRecording] = useState(false)
   const [isPaused, setIsPaused] = useState(false)
-  const [recordingTime, setRecordingTime] = useState(0)
-  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
-  const [recordings, setRecordings] = useKV<RecordingMetadata[]>(`session_recordings_${sessionId}`, [])
-  const [isProcessing, setIsProcessing] = useState(false)
+  const [recordingDuration, setRecordingDuration] = useState(0)
+  const [recordingSize, setRecordingSize] = useState(0)
+  const [recordings, setRecordings] = useKV<Recording[]>(`recordings-${sessionId}`, [])
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const chunksRef = useRef<Blob[]>([])
-  const timerRef = useRef<number | null>(null)
+  const recordingChunksRef = useRef<Blob[]>([])
+  const startTimeRef = useRef<number>(0)
+  const durationIntervalRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (isRecording && !isPaused) {
-      timerRef.current = window.setInterval(() => {
-        setRecordingTime(prev => prev + 1)
-      }, 1000)
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current)
-        timerRef.current = null
-      }
-    }
-
     return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current)
+      stopRecording()
+      if (durationIntervalRef.current) {
+        clearInterval(durationIntervalRef.current)
       }
     }
-  }, [isRecording, isPaused])
-
-  const formatTime = (seconds: number): string => {
-    const hrs = Math.floor(seconds / 3600)
-    const mins = Math.floor((seconds % 3600) / 60)
-    const secs = seconds % 60
-    
-    if (hrs > 0) {
-      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-    }
-    return `${mins}:${secs.toString().padStart(2, '0')}`
-  }
+  }, [])
 
   const startRecording = async () => {
+    if (!stream || !isHost) {
+      toast.error('Only hosts can start recording')
+      return
+    }
+
     try {
-      if (!localStream) {
-        toast.error('No media stream available for recording')
-        return
-      }
-
-      // Check if browser supports MediaRecorder
+      // Check if MediaRecorder is supported
       if (!MediaRecorder.isTypeSupported('video/webm')) {
-        toast.error('Video recording not supported in this browser')
+        toast.error('Recording is not supported in this browser')
         return
       }
 
-      chunksRef.current = []
-      const mediaRecorder = new MediaRecorder(localStream, {
-        mimeType: 'video/webm'
-      })
+      recordingChunksRef.current = []
+      
+      // Create MediaRecorder with the session stream
+      const options = {
+        mimeType: 'video/webm;codecs=vp9,opus',
+        videoBitsPerSecond: 2500000, // 2.5 Mbps
+        audioBitsPerSecond: 128000   // 128 kbps
+      }
 
-      mediaRecorder.ondataavailable = (event) => {
+      mediaRecorderRef.current = new MediaRecorder(stream, options)
+      
+      mediaRecorderRef.current.ondataavailable = (event) => {
         if (event.data.size > 0) {
-          chunksRef.current.push(event.data)
+          recordingChunksRef.current.push(event.data)
+          // Estimate recording size
+          const totalSize = recordingChunksRef.current.reduce((acc, chunk) => acc + chunk.size, 0)
+          setRecordingSize(totalSize)
         }
       }
 
-      mediaRecorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: 'video/webm' })
-        setRecordedBlob(blob)
-        setIsProcessing(false)
-        toast.success('Recording saved successfully')
+      mediaRecorderRef.current.onstop = async () => {
+        const recordingBlob = new Blob(recordingChunksRef.current, { type: 'video/webm' })
+        const recordingUrl = URL.createObjectURL(recordingBlob)
+        
+        const newRecording: Recording = {
+          id: `recording-${Date.now()}`,
+          sessionId,
+          title: `${sessionTitle} - ${new Date().toLocaleString()}`,
+          duration: recordingDuration,
+          size: recordingBlob.size,
+          timestamp: Date.now(),
+          blob: recordingBlob,
+          url: recordingUrl
+        }
+
+        setRecordings(prev => [...(prev || []), newRecording])
+        toast.success('Recording saved successfully!')
       }
 
-      mediaRecorder.onerror = (event) => {
-        console.error('MediaRecorder error:', event)
-        toast.error('Recording failed')
-        setIsRecording(false)
-        setIsProcessing(false)
-      }
-
-      mediaRecorderRef.current = mediaRecorder
-      mediaRecorder.start(1000) // Collect data every second
-      
+      startTimeRef.current = Date.now()
+      mediaRecorderRef.current.start(1000) // Collect data every second
       setIsRecording(true)
-      setRecordingTime(0)
-      setRecordedBlob(null)
-      onRecordingStateChange?.(true)
-      
-      toast.success('Recording started')
-
-    } catch (error) {
-      console.error('Error starting recording:', error)
-      toast.error('Failed to start recording')
-    }
-  }
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      setIsProcessing(true)
-      mediaRecorderRef.current.stop()
-      setIsRecording(false)
       setIsPaused(false)
-      onRecordingStateChange?.(false)
+
+      // Start duration timer
+      durationIntervalRef.current = window.setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000)
+        setRecordingDuration(elapsed)
+      }, 1000)
+
+      toast.success('Recording started')
+    } catch (error) {
+      console.error('Failed to start recording:', error)
+      toast.error('Failed to start recording')
     }
   }
 
@@ -146,279 +132,211 @@ export function SessionRecorder({ sessionId, isHost, localStream, onRecordingSta
       if (isPaused) {
         mediaRecorderRef.current.resume()
         setIsPaused(false)
-        toast.info('Recording resumed')
+        toast.success('Recording resumed')
       } else {
         mediaRecorderRef.current.pause()
         setIsPaused(true)
-        toast.info('Recording paused')
+        toast.success('Recording paused')
       }
     }
   }
 
-  const saveRecording = async () => {
-    if (!recordedBlob) return
-
-    try {
-      const recordingId = `recording_${Date.now()}`
-      const filename = `session_${sessionId}_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.webm`
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop()
+      setIsRecording(false)
+      setIsPaused(false)
+      setRecordingDuration(0)
       
-      // Create recording metadata
-      const metadata: RecordingMetadata = {
-        id: recordingId,
-        sessionId,
-        filename,
-        duration: recordingTime,
-        size: recordedBlob.size,
-        timestamp: Date.now(),
-        type: 'video'
+      if (durationIntervalRef.current) {
+        clearInterval(durationIntervalRef.current)
+        durationIntervalRef.current = null
       }
-
-      // Store the blob data in KV storage (for demo purposes)
-      // In production, you'd upload to a proper file storage service
-      const reader = new FileReader()
-      reader.onload = async () => {
-        const arrayBuffer = reader.result as ArrayBuffer
-        const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)))
-        
-        // Store recording data and metadata
-        await window.spark.kv.set(`recording_data_${recordingId}`, base64)
-        
-        // Add to recordings list
-        setRecordings(current => [...(current || []), metadata])
-        
-        toast.success('Recording saved to session')
-        setRecordedBlob(null)
-        setRecordingTime(0)
-      }
-      reader.readAsArrayBuffer(recordedBlob)
-
-    } catch (error) {
-      console.error('Error saving recording:', error)
-      toast.error('Failed to save recording')
-    }
-  }
-
-  const downloadRecording = (recording: RecordingMetadata) => {
-    const downloadFromStorage = async () => {
-      try {
-        // Get the recording data from storage
-        const base64Data = await window.spark.kv.get<string>(`recording_data_${recording.id}`)
-        if (!base64Data) {
-          toast.error('Recording data not found')
-          return
-        }
-
-        // Convert base64 back to blob
-        const binaryString = atob(base64Data)
-        const bytes = new Uint8Array(binaryString.length)
-        for (let i = 0; i < binaryString.length; i++) {
-          bytes[i] = binaryString.charCodeAt(i)
-        }
-        const blob = new Blob([bytes], { type: 'video/webm' })
-
-        // Create download link
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = recording.filename
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        URL.revokeObjectURL(url)
-
-        toast.success('Recording downloaded')
-      } catch (error) {
-        console.error('Error downloading recording:', error)
-        toast.error('Failed to download recording')
-      }
-    }
-
-    downloadFromStorage()
-  }
-
-  const deleteRecording = async (recordingId: string) => {
-    try {
-      // Remove from storage
-      await window.spark.kv.delete(`recording_data_${recordingId}`)
       
-      // Remove from recordings list
-      setRecordings(current => (current || []).filter(r => r.id !== recordingId))
-      
-      toast.success('Recording deleted')
-    } catch (error) {
-      console.error('Error deleting recording:', error)
-      toast.error('Failed to delete recording')
+      toast.success('Recording stopped')
     }
   }
 
-  const formatFileSize = (bytes: number): string => {
+  const downloadRecording = (recording: Recording) => {
+    if (recording.url) {
+      const a = document.createElement('a')
+      a.href = recording.url
+      a.download = `${recording.title}.webm`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      toast.success('Download started')
+    }
+  }
+
+  const deleteRecording = (recordingId: string) => {
+    setRecordings(prev => {
+      const prevRecordings = prev || []
+      const recording = prevRecordings.find(r => r.id === recordingId)
+      if (recording?.url) {
+        URL.revokeObjectURL(recording.url)
+      }
+      return prevRecordings.filter(r => r.id !== recordingId)
+    })
+    toast.success('Recording deleted')
+  }
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60)
+    const remainingSeconds = seconds % 60
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
+  }
+
+  const formatSize = (bytes: number) => {
     const mb = bytes / (1024 * 1024)
-    return mb > 1 ? `${mb.toFixed(1)} MB` : `${(bytes / 1024).toFixed(1)} KB`
+    return `${mb.toFixed(1)} MB`
   }
 
-  // Only show recording controls to host
-  if (!isHost) {
-    return null
-  }
+  const canRecord = isHost && stream && !isRecording
 
   return (
     <div className="space-y-4">
       {/* Recording Controls */}
-      <Card>
+      <Card className="glass-card">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileVideo className="w-5 h-5" />
+          <CardTitle className="flex items-center gap-2 text-white">
+            <Record className="w-5 h-5" />
             Session Recording
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Recording Status */}
-          {(isRecording || recordedBlob) && (
-            <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
-              <div className="flex items-center gap-3">
-                {isRecording && (
-                  <div className="flex items-center gap-2">
-                    <div className={`w-3 h-3 rounded-full ${isPaused ? 'bg-orange-500' : 'bg-red-500 animate-pulse'}`} />
-                    <span className="font-medium">
-                      {isPaused ? 'Paused' : 'Recording'}
-                    </span>
-                  </div>
-                )}
-                {recordedBlob && (
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-500" />
-                    <span className="font-medium">Recording Complete</span>
-                  </div>
-                )}
-                {isProcessing && (
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                    <span className="font-medium">Processing...</span>
-                  </div>
-                )}
-              </div>
-              
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" />
-                <span className="font-mono">{formatTime(recordingTime)}</span>
-              </div>
-            </div>
+          {!isHost && (
+            <Alert>
+              <Warning className="h-4 w-4" />
+              <AlertDescription className="text-white/80">
+                Only the session host can control recordings
+              </AlertDescription>
+            </Alert>
           )}
 
-          {/* Control Buttons */}
-          <div className="flex gap-2">
-            {!isRecording && !recordedBlob && (
-              <Button onClick={startRecording} className="gap-2" disabled={!localStream}>
-                <Record className="w-4 h-4" />
-                Start Recording
-              </Button>
-            )}
-            
-            {isRecording && (
-              <>
-                <Button 
-                  variant="outline" 
-                  onClick={pauseRecording} 
-                  className="gap-2"
+          {/* Current Recording Status */}
+          {isRecording && (
+            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse" />
+                  <span className="font-medium text-white">
+                    {isPaused ? 'Recording Paused' : 'Recording in Progress'}
+                  </span>
+                </div>
+                <Badge variant="destructive">{formatDuration(recordingDuration)}</Badge>
+              </div>
+              
+              <div className="flex items-center gap-2 text-sm text-white/70 mb-3">
+                <HardDrive className="w-4 h-4" />
+                <span>Size: {formatSize(recordingSize)}</span>
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={pauseRecording}
+                  className="gap-2 bg-white/5 border-white/20 text-white hover:bg-white/10"
                 >
-                  {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                  {isPaused ? 'Resume' : 'Pause'}
+                  {isPaused ? (
+                    <>
+                      <Play className="w-4 h-4" />
+                      Resume
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-4 h-4" />
+                      Pause
+                    </>
+                  )}
                 </Button>
-                
-                <Button 
-                  variant="destructive" 
-                  onClick={stopRecording} 
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={stopRecording}
                   className="gap-2"
-                  disabled={isProcessing}
                 >
                   <Stop className="w-4 h-4" />
                   Stop Recording
                 </Button>
-              </>
-            )}
-            
-            {recordedBlob && (
-              <>
-                <Button onClick={saveRecording} className="gap-2">
-                  <CheckCircle className="w-4 h-4" />
-                  Save Recording
-                </Button>
-                
-                <Button 
-                  variant="outline" 
-                  onClick={() => {
-                    setRecordedBlob(null)
-                    setRecordingTime(0)
-                  }}
-                  className="gap-2"
-                >
-                  <Stop className="w-4 h-4" />
-                  Discard
-                </Button>
-              </>
-            )}
-          </div>
+              </div>
+            </div>
+          )}
 
-          {/* Recording Info */}
-          {!localStream && (
-            <Alert>
-              <Warning className="h-4 w-4" />
-              <AlertDescription>
-                Camera access is required for recording. Please enable your camera to start recording.
-              </AlertDescription>
-            </Alert>
+          {/* Start Recording */}
+          {!isRecording && (
+            <div className="flex justify-center">
+              <Button
+                onClick={startRecording}
+                disabled={!canRecord}
+                className="gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white"
+              >
+                <Record className="w-4 h-4" />
+                Start Recording
+              </Button>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Saved Recordings */}
+      {/* Recording History */}
       {recordings && recordings.length > 0 && (
-        <Card>
+        <Card className="glass-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileVideo className="w-5 h-5" />
-              Saved Recordings ({recordings.length})
-            </CardTitle>
+            <CardTitle className="text-white">Recording History</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {recordings.map((recording) => (
-              <div
-                key={recording.id}
-                className="flex items-center justify-between p-3 border rounded-lg"
-              >
-                <div className="flex items-center gap-3">
-                  <FileVideo className="w-5 h-5 text-muted-foreground" />
-                  <div>
-                    <div className="font-medium text-sm">{recording.filename}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {formatTime(recording.duration)} • {formatFileSize(recording.size)} • {' '}
-                      {new Date(recording.timestamp).toLocaleString()}
+          <CardContent>
+            <div className="space-y-3">
+              {recordings.map((recording) => (
+                <div 
+                  key={recording.id}
+                  className="flex items-center justify-between p-3 bg-white/5 rounded-lg"
+                >
+                  <div className="flex-1">
+                    <h4 className="font-medium text-white text-sm">{recording.title}</h4>
+                    <div className="flex items-center gap-4 text-xs text-white/60 mt-1">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {formatDuration(recording.duration)}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <HardDrive className="w-3 h-3" />
+                        {formatSize(recording.size)}
+                      </span>
+                      <span>{new Date(recording.timestamp).toLocaleString()}</span>
                     </div>
                   </div>
-                </div>
-                
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => downloadRecording(recording)}
-                    className="gap-1"
-                  >
-                    <Download className="w-3 h-3" />
-                    Download
-                  </Button>
                   
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => deleteRecording(recording.id)}
-                    className="gap-1 text-destructive hover:text-destructive"
-                  >
-                    Delete
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {recording.url && (
+                      <video
+                        src={recording.url}
+                        className="w-16 h-12 object-cover rounded bg-black/50"
+                        muted
+                        preload="metadata"
+                      />
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => downloadRecording(recording)}
+                      className="gap-2 bg-white/5 border-white/20 text-white hover:bg-white/10"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => deleteRecording(recording.id)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </CardContent>
         </Card>
       )}
