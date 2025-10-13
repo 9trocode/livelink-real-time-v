@@ -23,6 +23,8 @@ import {
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth'
 import { joinRoom, getUserMedia, type Room, type Participant } from '@/lib/realtime'
+import { ParticipantCounter } from './ParticipantCounter'
+import { NotificationBanner } from './NotificationBanner'
 import type { Session } from '../App'
 
 interface VideoSessionViewProps {
@@ -302,7 +304,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
                 <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
                 <span>LIVE</span>
                 <span>•</span>
-                <span>{participantCount} participants</span>
+                <ParticipantCounter sessionId={session.id} showDetails={false} />
                 {session.type === 'mock' && session.mockConfig && (
                   <>
                     <span>•</span>
@@ -315,6 +317,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
           </div>
           
           <div className="flex items-center gap-2">
+            <ParticipantCounter sessionId={session.id} />
             {session.type !== 'public' && (
               <Button variant="outline" size="sm" onClick={handleCopyInviteLink} className="gap-2">
                 <Copy className="w-4 h-4" />
@@ -329,9 +332,13 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 flex">
-        {/* Video Area */}
-        <div className="flex-1 p-4">
+      <div className="flex-1 flex flex-col">
+        {/* Notification Banner */}
+        <NotificationBanner sessionId={session.id} className="px-4 pt-4" />
+        
+        <div className="flex flex-1">
+          {/* Video Area */}
+          <div className="flex-1 p-4">
           <div className="grid gap-4 h-full">
             {/* Main Video */}
             <Card className="flex-1 min-h-0">
@@ -544,6 +551,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
             </>
           )}
         </div>
+      </div>
       </div>
     </div>
   )

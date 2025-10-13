@@ -33,6 +33,13 @@ A full-featured video conferencing platform with guest authentication, multiple 
   - Progression: Media Permission → Room Join → Track Publishing → Live Communication
   - Success criteria: Stable video/audio communication with intuitive controls
 
+- **Real-time Participant Updates & Notifications**
+  - Functionality: Live participant tracking, join/leave notifications, connection status monitoring, and activity feed
+  - Purpose: Keep users informed of session changes and maintain engagement through real-time awareness
+  - Trigger: WebSocket connection established when viewing session or dashboard
+  - Progression: Session Connect → Participant Tracking → Live Updates → Toast Notifications → Activity History
+  - Success criteria: Instant notification of participant changes with 100ms response time and persistent connection monitoring
+
 - **Mock Interview Mode**
   - Functionality: Timed sessions with role assignments, note-taking interface, and exportable transcripts
   - Purpose: Provide structured environment for interview practice with professional tools
@@ -53,6 +60,9 @@ A full-featured video conferencing platform with guest authentication, multiple 
 - **Invalid Invites**: Helpful error messages with options to request new invites
 - **Session Capacity**: Clear messaging when sessions reach participant limits with wait list options
 - **Timer Expiry**: Automatic mock interview conclusion with note preservation and export prompts
+- **WebSocket Disconnections**: Automatic reconnection with visual indicators and notification queue persistence
+- **Rapid Participant Changes**: Debounced notifications to prevent spam during mass join/leave events
+- **Stale Connection Detection**: Heartbeat monitoring with automatic cleanup of disconnected users
 
 ## Design Direction
 The interface should feel like a blend of Zoom's reliability, Discord's accessibility, and modern design systems' visual polish - professional enough for business use yet approachable for casual interactions.
@@ -86,9 +96,9 @@ Purposeful animations that enhance the professional video platform experience wh
 - **Hierarchy of Movement**: Primary focus on live session indicators and video controls, secondary attention to navigation transitions and form interactions
 
 ## Component Selection
-- **Components**: Dialog for session creation and authentication, Card for session displays, Tabs for dashboard navigation, Button variations for video controls, Badge for session status, Avatar for participant representation, Textarea for interview notes
-- **Customizations**: Video viewport containers, participant grid layouts, timer displays, note-taking panels, invite link generators
-- **States**: Session cards with live/waiting/ended states, video controls with muted/unmuted/sharing states, authentication forms with loading and error states
-- **Icon Selection**: Video, Users, Lock, Globe, Clock, Note, Microphone, Monitor icons from Phosphor for clear video platform semantics
+- **Components**: Dialog for session creation and authentication, Card for session displays, Tabs for dashboard navigation, Button variations for video controls, Badge for session status, Avatar for participant representation, Textarea for interview notes, Alert for notifications, Popover for participant details
+- **Customizations**: Video viewport containers, participant grid layouts, timer displays, note-taking panels, invite link generators, real-time notification banners, participant counter with live updates, connection status indicators
+- **States**: Session cards with live/waiting/ended states, video controls with muted/unmuted/sharing states, authentication forms with loading and error states, participant entries with connected/disconnected/reconnecting status, notification items with timestamp and dismissal actions
+- **Icon Selection**: Video, Users, Lock, Globe, Clock, Note, Microphone, Monitor, UserPlus, UserMinus, WifiSlash, Warning icons from Phosphor for clear video platform semantics and real-time status communication
 - **Spacing**: 16px/24px base spacing with generous padding around video elements and comfortable touch targets for mobile controls
-- **Mobile**: Responsive breakpoints at 768px with stacked layouts, bottom-aligned controls for one-handed use, optimized video aspect ratios for portrait viewing
+- **Mobile**: Responsive breakpoints at 768px with stacked layouts, bottom-aligned controls for one-handed use, optimized video aspect ratios for portrait viewing, condensed notification display for smaller screens

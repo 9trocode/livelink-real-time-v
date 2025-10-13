@@ -2,6 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Video, Users, Plus, Clock, Share } from '@phosphor-icons/react'
+import { ParticipantCounter } from './ParticipantCounter'
 import type { Session } from '../App'
 
 interface DashboardProps {
@@ -78,10 +79,14 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
               
               <div className="flex items-center gap-2">
                 {getTypeBadge(session.type)}
-                <Badge variant="outline" className="gap-1">
-                  <Users className="w-3 h-3" />
-                  {Array.isArray(session.participants) ? session.participants.length : 0}/{session.maxParticipants}
-                </Badge>
+                {session.status === 'live' ? (
+                  <ParticipantCounter sessionId={session.id} showDetails={false} />
+                ) : (
+                  <Badge variant="outline" className="gap-1">
+                    <Users className="w-3 h-3" />
+                    {Array.isArray(session.participants) ? session.participants.length : 0}/{session.maxParticipants}
+                  </Badge>
+                )}
               </div>
             </CardHeader>
 
