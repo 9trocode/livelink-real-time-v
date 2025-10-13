@@ -86,6 +86,9 @@ export function MediaTestDialog({ open, onOpenChange, onTestComplete }: MediaTes
   const startCameraTest = async () => {
     setCurrentTest('camera')
     try {
+      // Request permissions first to get device labels
+      await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      
       // Get available video devices
       const devices = await navigator.mediaDevices.enumerateDevices()
       const videoDevices = devices.filter(device => device.kind === 'videoinput')
@@ -104,9 +107,13 @@ export function MediaTestDialog({ open, onOpenChange, onTestComplete }: MediaTes
         return
       }
 
-      // Try to get video stream
+      // Try to get video stream with higher quality settings
       const videoStream = await navigator.mediaDevices.getUserMedia({ 
-        video: { width: 640, height: 480 },
+        video: { 
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+          frameRate: { ideal: 30, min: 15 }
+        },
         audio: false 
       })
       
@@ -114,6 +121,8 @@ export function MediaTestDialog({ open, onOpenChange, onTestComplete }: MediaTes
       
       if (videoRef.current) {
         videoRef.current.srcObject = videoStream
+        // Ensure video plays
+        videoRef.current.play().catch(console.error)
       }
 
       // Get actual resolution
@@ -135,13 +144,23 @@ export function MediaTestDialog({ open, onOpenChange, onTestComplete }: MediaTes
 
     } catch (error: any) {
       console.error('Camera test failed:', error)
+      let errorMessage = 'Camera access denied'
+      
+      if (error.name === 'NotAllowedError') {
+        errorMessage = 'Camera permission denied. Please allow camera access and try again.'
+      } else if (error.name === 'NotFoundError') {
+        errorMessage = 'No camera found. Please connect a camera and try again.'
+      } else if (error.name === 'NotReadableError') {
+        errorMessage = 'Camera is already in use by another application.'
+      }
+      
       setTestResults(prev => ({
         ...prev,
         camera: {
           available: false,
           deviceCount: 0,
           resolution: 'N/A',
-          error: error.message || 'Camera access denied'
+          error: errorMessage
         }
       }))
       setTimeout(() => startMicrophoneTest(), 2000)

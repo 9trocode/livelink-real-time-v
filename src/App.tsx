@@ -11,6 +11,7 @@ import CreateSessionDialog from './components/CreateSessionDialog'
 import SessionView from './components/SessionView'
 import VideoSessionView from './components/VideoSessionView'
 import LoginDialog from './components/LoginDialog'
+import { PreJoinMediaTest } from './components/PreJoinMediaTest'
 import { DebugPanel } from './components/DebugPanel'
 import { sessionService } from '@/lib/sessions'
 
@@ -38,6 +39,7 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState('dashboard')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [selectedSession, setSelectedSession] = useState<Session | null>(null)
+  const [sessionToJoin, setSessionToJoin] = useState<Session | null>(null)
   const [loginDialogOpen, setLoginDialogOpen] = useState(false)
 
   // Load user sessions when logged in
@@ -106,13 +108,20 @@ function AppContent() {
       return;
     }
 
+    // Show media test dialog before joining
+    setSessionToJoin(session)
+  }
+
+  const handleMediaTestComplete = async (mediaReady: boolean) => {
+    if (!sessionToJoin || !user) return
+
     try {
-      await sessionService.joinSession(session.id, user.id, session.inviteCode);
+      await sessionService.joinSession(sessionToJoin.id, user.id, sessionToJoin.inviteCode);
       
       // Update local session state
       setSessions(current => 
         current.map(s => 
-          s.id === session.id 
+          s.id === sessionToJoin.id 
             ? { 
                 ...s, 
                 participants: [...s.participants, user.id],
@@ -123,16 +132,22 @@ function AppContent() {
       )
       
       setSelectedSession({
-        ...session,
-        participants: [...session.participants, user.id],
+        ...sessionToJoin,
+        participants: [...sessionToJoin.participants, user.id],
         status: 'live'
       })
       
+      setSessionToJoin(null)
       toast.success('Joined session successfully!')
     } catch (error) {
       console.error('Failed to join session:', error)
       toast.error(error instanceof Error ? error.message : 'Failed to join session. Please try again.')
+      setSessionToJoin(null)
     }
+  }
+
+  const handleMediaTestCancel = () => {
+    setSessionToJoin(null)
   }
 
   const handleEndSession = async () => {
@@ -174,6 +189,17 @@ function AppContent() {
           <p className="text-muted-foreground">Loading EchoLive...</p>
         </div>
       </div>
+    )
+  }
+
+  if (sessionToJoin && user) {
+    return (
+      <PreJoinMediaTest
+        session={sessionToJoin}
+        userDisplayName={user.displayName}
+        onJoinConfirm={handleMediaTestComplete}
+        onCancel={handleMediaTestCancel}
+      />
     )
   }
 

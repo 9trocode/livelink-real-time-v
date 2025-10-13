@@ -70,9 +70,10 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
         const media = await getUserMedia({ video: true, audio: true })
         setLocalStream(media)
         
-        // Display local video
+        // Display local video immediately
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = media
+          localVideoRef.current.play().catch(console.error)
         }
 
         // Join room with WebRTC
@@ -108,6 +109,7 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
             const videoElement = remoteVideoRefs.current.get(participant.id)
             if (videoElement) {
               videoElement.srcObject = track.stream
+              videoElement.play().catch(console.error)
             }
           }
         }
@@ -146,6 +148,14 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
       }
     }
   }, [session.id, user])
+
+  // Update local video when stream changes
+  useEffect(() => {
+    if (localStream && localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream
+      localVideoRef.current.play().catch(console.error)
+    }
+  }, [localStream])
 
   // Timer for mock interviews
   useEffect(() => {
