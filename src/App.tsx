@@ -186,7 +186,7 @@ function AppContent() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading EchoLive...</p>
+          <p className="text-muted-foreground">Loading LiveLink...</p>
         </div>
       </div>
     )
@@ -216,21 +216,21 @@ function AppContent() {
   return (
     <div className="min-h-screen gradient-bg">
       {/* Modern glassmorphic header */}
-      <header className="sticky top-0 z-50 glass border-b border-white/10">
+      <header className="sticky top-0 z-50 glass border-b border-white/[0.08]">
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center shadow-lg shadow-primary/25">
-                  <Video className="w-5 h-5 text-white" />
+                <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+                  <Video className="w-5 h-5 text-primary-foreground" />
                 </div>
-                <div className="absolute -inset-1 bg-gradient-to-br from-primary/50 to-accent/50 rounded-xl blur opacity-30 -z-10"></div>
+                <div className="absolute -inset-1 bg-gradient-to-br from-primary/40 to-accent/30 rounded-xl blur opacity-25 -z-10"></div>
               </div>
               <div>
-                <h1 className="text-2xl font-bold bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
-                  EchoLive
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-white to-white/85 bg-clip-text text-transparent">
+                  LiveLink
                 </h1>
-                <p className="text-xs text-white/60">Enterprise Video Platform</p>
+                <p className="text-xs text-white/65">Enterprise Video Platform</p>
               </div>
             </div>
             
@@ -241,11 +241,11 @@ function AppContent() {
                     <p className="text-sm font-medium text-white/90">
                       {user.displayName}
                     </p>
-                    <p className="text-xs text-white/60">Online</p>
+                    <p className="text-xs text-white/65">Online</p>
                   </div>
                   <Button 
                     onClick={handleCreateClick}
-                    className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white shadow-lg shadow-primary/25 border-0 gap-2 px-6"
+                    className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-primary-foreground shadow-lg shadow-primary/20 border-0 gap-2 px-6"
                   >
                     <Plus className="w-4 h-4" />
                     Start Session
@@ -254,7 +254,7 @@ function AppContent() {
               ) : (
                 <Button 
                   onClick={() => setLoginDialogOpen(true)}
-                  className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white shadow-lg shadow-primary/25 border-0 gap-2 px-6"
+                  className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-primary-foreground shadow-lg shadow-primary/20 border-0 gap-2 px-6"
                 >
                   <Plus className="w-4 h-4" />
                   Get Started
@@ -268,24 +268,24 @@ function AppContent() {
       <main className="container mx-auto px-6 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
           <div className="flex justify-center">
-            <TabsList className="glass-card p-1 gap-1 bg-white/5">
+            <TabsList className="glass-card p-1 gap-1 bg-white/[0.03]">
               <TabsTrigger 
                 value="dashboard" 
-                className="gap-2 data-[state=active]:bg-white/10 data-[state=active]:text-white text-white/70"
+                className="gap-2 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white text-white/75"
               >
                 <Video className="w-4 h-4" />
                 My Sessions
               </TabsTrigger>
               <TabsTrigger 
                 value="browse" 
-                className="gap-2 data-[state=active]:bg-white/10 data-[state=active]:text-white text-white/70"
+                className="gap-2 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white text-white/75"
               >
                 <Users className="w-4 h-4" />
                 Browse Public
               </TabsTrigger>
               <TabsTrigger 
                 value="debug" 
-                className="gap-2 data-[state=active]:bg-white/10 data-[state=active]:text-white text-white/70"
+                className="gap-2 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white text-white/75"
               >
                 <Wrench className="w-4 h-4" />
                 Debug

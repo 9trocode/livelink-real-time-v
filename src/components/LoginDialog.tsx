@@ -28,10 +28,10 @@ export default function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
       await login(displayName.trim())
       onOpenChange(false)
       setDisplayName('')
-      toast.success(`Welcome to EchoLive, ${displayName.trim()}!`)
+      toast.success(`Welcome to LiveLink, ${displayName.trim()}!`)
     } catch (error) {
       console.error('Login failed:', error)
-      toast.error('Failed to join EchoLive. Please try again.')
+      toast.error('Failed to join LiveLink. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -43,7 +43,7 @@ export default function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Video className="w-5 h-5 text-primary" />
-            Welcome to EchoLive
+            Welcome to LiveLink
           </DialogTitle>
           <DialogDescription>
             Enter your display name to start creating and joining video sessions.

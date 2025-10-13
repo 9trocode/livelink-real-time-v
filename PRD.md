@@ -1,4 +1,4 @@
-# EchoLive - Real-time Video Platform MVP
+# LiveLink - Real-time Video Platform MVP
 
 A full-featured video conferencing platform with guest authentication, multiple session types, and real-time capabilities including mock interview functionality.
 
