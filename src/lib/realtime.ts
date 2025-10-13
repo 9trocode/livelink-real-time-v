@@ -1,4 +1,5 @@
-// Real WebRTC implementation with peer-to-peer communication
+// Local-only WebRTC implementation for demo purposes
+// This simulates video sessions without requiring a signaling server
 
 export interface Track {
   id: string;
@@ -38,23 +39,12 @@ export interface Room {
   getRemoteStream: (userId: string) => MediaStream | undefined;
 }
 
-interface SignalingMessage {
-  type: 'offer' | 'answer' | 'ice-candidate' | 'join' | 'leave' | 'peer-joined' | 'peer-left';
-  data?: any;
-  from?: string;
-  to?: string;
-  sessionId: string;
-}
-
-export class WebRTCRoom implements Room {
+export class LocalRoom implements Room {
   public id: string;
   public participants: Participant[] = [];
   public localParticipant: Participant | null = null;
   public localStream: MediaStream | null = null;
   
-  private ws: WebSocket | null = null;
-  private peerConnections: Map<string, RTCPeerConnection> = new Map();
-  private remoteStreams: Map<string, MediaStream> = new Map();
   private userId: string;
   private displayName: string;
   private isHost: boolean;
@@ -66,12 +56,6 @@ export class WebRTCRoom implements Room {
   onTrackRemoved?: (track: Track, participant: Participant) => void;
   onLocalStreamChanged?: (stream: MediaStream | null) => void;
 
-  // ICE servers for STUN/TURN
-  private iceServers = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ];
-
   constructor(sessionId: string, userId: string, displayName: string, isHost: boolean = false) {
     this.id = sessionId;
     this.userId = userId;
@@ -80,7 +64,7 @@ export class WebRTCRoom implements Room {
   }
 
   async join(localMedia: MediaStream): Promise<void> {
-    console.log(`Joining room ${this.id} as ${this.displayName}`);
+    console.log(`Joining local room ${this.id} as ${this.displayName}`);
     this.localStream = localMedia;
     
     // Create local participant
@@ -103,277 +87,39 @@ export class WebRTCRoom implements Room {
       }
     });
 
-    // Connect to signaling server with timeout and retry
-    let retries = 3;
-    while (retries > 0) {
-      try {
-        await this.connectSignaling();
-        break;
-      } catch (error) {
-        retries--;
-        console.warn(`Signaling connection failed, ${retries} retries left`, error);
-        if (retries === 0) {
-          throw new Error('Failed to connect to signaling server after multiple attempts');
-        }
-        // Wait before retry
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      }
-    }
-    
-    // Join the room
-    this.sendSignalingMessage({
-      type: 'join',
-      sessionId: this.id,
-      data: {
-        userId: this.userId,
-        displayName: this.displayName,
-        isHost: this.isHost
-      }
-    });
-  }
-
-  private async connectSignaling(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      // Use environment variable or default to localhost:3001 for WebSocket signaling
-      const wsPort = import.meta.env.VITE_WS_PORT || '3001';
-      const wsHost = import.meta.env.VITE_WS_HOST || 'localhost';
-      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${wsProtocol}//${wsHost}:${wsPort}`;
-      
-      console.log(`Connecting to WebSocket signaling server at ${wsUrl}`);
-      this.ws = new WebSocket(wsUrl);
-
-      this.ws.onopen = () => {
-        console.log('Connected to signaling server');
-        resolve();
-      };
-
-      this.ws.onerror = (error) => {
-        console.error('WebSocket error:', error);
-        reject(new Error('Failed to connect to signaling server'));
-      };
-
-      this.ws.onmessage = (event) => {
-        try {
-          const message: SignalingMessage = JSON.parse(event.data);
-          this.handleSignalingMessage(message);
-        } catch (error) {
-          console.error('Error parsing signaling message:', error);
-        }
-      };
-
-      this.ws.onclose = () => {
-        console.log('Disconnected from signaling server');
-      };
-    });
-  }
-
-  private async handleSignalingMessage(message: SignalingMessage): Promise<void> {
-    switch (message.type) {
-      case 'peer-joined':
-        await this.handlePeerJoined(message.data);
-        break;
-      case 'peer-left':
-        this.handlePeerLeft(message.data.userId);
-        break;
-      case 'offer':
-        await this.handleOffer(message);
-        break;
-      case 'answer':
-        await this.handleAnswer(message);
-        break;
-      case 'ice-candidate':
-        await this.handleIceCandidate(message);
-        break;
+    // Simulate joining - in a real app, this would connect to other participants
+    // For now, we'll just add some mock participants for demonstration
+    if (this.isHost) {
+      // Add some mock participants after a delay to simulate others joining
+      setTimeout(() => {
+        this.simulateMockParticipants();
+      }, 2000);
     }
   }
 
-  private async handlePeerJoined(peerData: any): Promise<void> {
-    const { userId, displayName, isHost } = peerData;
-    
-    if (userId === this.userId) return; // Ignore self
+  private simulateMockParticipants(): void {
+    // Add a few mock participants for demonstration
+    const mockParticipants = [
+      { id: 'mock_1', displayName: 'Demo User 1', isHost: false },
+      { id: 'mock_2', displayName: 'Demo User 2', isHost: false }
+    ];
 
-    console.log(`Peer joined: ${displayName} (${userId})`);
-
-    // Create peer connection
-    const peerConnection = await this.createPeerConnection(userId);
-    
-    // Add local stream tracks to peer connection
-    if (this.localStream) {
-      this.localStream.getTracks().forEach(track => {
-        if (this.localStream) {
-          peerConnection.addTrack(track, this.localStream);
-        }
-      });
-    }
-
-    // Create offer if we're the host or have a lower userId (for deterministic ordering)
-    const shouldCreateOffer = this.isHost || (this.userId < userId);
-    
-    if (shouldCreateOffer) {
-      const offer = await peerConnection.createOffer();
-      await peerConnection.setLocalDescription(offer);
-      
-      this.sendSignalingMessage({
-        type: 'offer',
-        sessionId: this.id,
-        from: this.userId,
-        to: userId,
-        data: offer
-      });
-    }
-
-    // Add participant
-    const participant: Participant = {
-      id: userId,
-      displayName,
-      isHost,
-      tracks: []
-    };
-    
-    this.participants.push(participant);
-    this.onParticipantJoined?.(participant);
-  }
-
-  private handlePeerLeft(userId: string): void {
-    console.log(`Peer left: ${userId}`);
-
-    // Close peer connection
-    const peerConnection = this.peerConnections.get(userId);
-    if (peerConnection) {
-      peerConnection.close();
-      this.peerConnections.delete(userId);
-    }
-
-    // Remove remote stream
-    this.remoteStreams.delete(userId);
-
-    // Remove participant
-    const participantIndex = this.participants.findIndex(p => p.id === userId);
-    if (participantIndex !== -1) {
-      const participant = this.participants[participantIndex];
-      this.participants.splice(participantIndex, 1);
-      this.onParticipantLeft?.(participant);
-    }
-  }
-
-  private async handleOffer(message: SignalingMessage): Promise<void> {
-    const { from, data } = message;
-    if (!from) return;
-
-    console.log(`Received offer from: ${from}`);
-
-    const peerConnection = await this.createPeerConnection(from);
-    
-    // Add local stream tracks
-    if (this.localStream) {
-      this.localStream.getTracks().forEach(track => {
-        if (this.localStream) {
-          peerConnection.addTrack(track, this.localStream);
-        }
-      });
-    }
-
-    await peerConnection.setRemoteDescription(data);
-    const answer = await peerConnection.createAnswer();
-    await peerConnection.setLocalDescription(answer);
-
-    this.sendSignalingMessage({
-      type: 'answer',
-      sessionId: this.id,
-      from: this.userId,
-      to: from,
-      data: answer
-    });
-  }
-
-  private async handleAnswer(message: SignalingMessage): Promise<void> {
-    const { from, data } = message;
-    if (!from) return;
-
-    console.log(`Received answer from: ${from}`);
-
-    const peerConnection = this.peerConnections.get(from);
-    if (peerConnection) {
-      await peerConnection.setRemoteDescription(data);
-    }
-  }
-
-  private async handleIceCandidate(message: SignalingMessage): Promise<void> {
-    const { from, data } = message;
-    if (!from) return;
-
-    const peerConnection = this.peerConnections.get(from);
-    if (peerConnection && data) {
-      await peerConnection.addIceCandidate(new RTCIceCandidate(data));
-    }
-  }
-
-  private async createPeerConnection(peerId: string): Promise<RTCPeerConnection> {
-    const peerConnection = new RTCPeerConnection({
-      iceServers: this.iceServers
-    });
-
-    this.peerConnections.set(peerId, peerConnection);
-
-    // Handle ICE candidates
-    peerConnection.onicecandidate = (event) => {
-      if (event.candidate) {
-        this.sendSignalingMessage({
-          type: 'ice-candidate',
-          sessionId: this.id,
-          from: this.userId,
-          to: peerId,
-          data: event.candidate
-        });
-      }
-    };
-
-    // Handle remote streams
-    peerConnection.ontrack = (event) => {
-      console.log(`Received remote track from: ${peerId}`);
-      
-      const [remoteStream] = event.streams;
-      this.remoteStreams.set(peerId, remoteStream);
-
-      // Update participant tracks
-      const participant = this.participants.find(p => p.id === peerId);
-      if (participant) {
-        const track: Track = {
-          id: event.track.id,
-          kind: event.track.kind as 'audio' | 'video',
-          stream: remoteStream,
-          userId: peerId
+    mockParticipants.forEach((mockUser, index) => {
+      setTimeout(() => {
+        const participant: Participant = {
+          ...mockUser,
+          tracks: []
         };
         
-        participant.tracks.push(track);
-        this.onTrackAdded?.(track, participant);
-      }
-    };
-
-    return peerConnection;
-  }
-
-  private sendSignalingMessage(message: SignalingMessage): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(message));
-    } else {
-      console.warn('WebSocket not connected, cannot send message:', message.type);
-      // For development, we could store messages and retry when reconnected
-      // or implement a fallback mechanism
-    }
+        this.participants.push(participant);
+        this.onParticipantJoined?.(participant);
+      }, (index + 1) * 3000); // Stagger joins
+    });
   }
 
   async addTrack(track: MediaStreamTrack): Promise<void> {
     if (this.localStream) {
       this.localStream.addTrack(track);
-      
-      // Add track to all existing peer connections
-      this.peerConnections.forEach(peerConnection => {
-        if (this.localStream) {
-          peerConnection.addTrack(track, this.localStream);
-        }
-      });
     }
   }
 
@@ -383,14 +129,6 @@ export class WebRTCRoom implements Room {
       if (track) {
         track.stop();
         this.localStream.removeTrack(track);
-        
-        // Remove from all peer connections
-        this.peerConnections.forEach(peerConnection => {
-          const sender = peerConnection.getSenders().find(s => s.track?.id === trackId);
-          if (sender) {
-            peerConnection.removeTrack(sender);
-          }
-        });
       }
     }
   }
@@ -414,39 +152,21 @@ export class WebRTCRoom implements Room {
   async leave(): Promise<void> {
     console.log(`Leaving room: ${this.id}`);
     
-    // Send leave message
-    this.sendSignalingMessage({
-      type: 'leave',
-      sessionId: this.id,
-      data: { userId: this.userId }
-    });
-
     // Stop local stream
     if (this.localStream) {
       this.localStream.getTracks().forEach(track => track.stop());
       this.localStream = null;
     }
 
-    // Close all peer connections
-    this.peerConnections.forEach(peerConnection => {
-      peerConnection.close();
-    });
-    this.peerConnections.clear();
-
-    // Close WebSocket
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
-
     // Clear participants
     this.participants = [];
     this.localParticipant = null;
-    this.remoteStreams.clear();
   }
 
   getRemoteStream(userId: string): MediaStream | undefined {
-    return this.remoteStreams.get(userId);
+    // In a real implementation, this would return the actual remote stream
+    // For local demo, we return undefined since we don't have real remote streams
+    return undefined;
   }
 }
 
@@ -458,7 +178,7 @@ export async function getUserMedia(options: {
     return await navigator.mediaDevices.getUserMedia(options);
   } catch (error) {
     console.error('Error accessing user media:', error);
-    throw new Error('Failed to access camera/microphone');
+    throw new Error('Failed to access camera/microphone. Please allow camera and microphone permissions.');
   }
 }
 
@@ -467,10 +187,10 @@ export async function joinRoom(sessionId: string, localMedia: MediaStream, userI
   const displayName = userInfo?.displayName || 'Anonymous';
   const isHost = userInfo?.isHost || false;
 
-  const room = new WebRTCRoom(sessionId, userId, displayName, isHost);
+  const room = new LocalRoom(sessionId, userId, displayName, isHost);
   await room.join(localMedia);
   
   return room;
 }
 
-export default { joinRoom, getUserMedia, WebRTCRoom };
+export default { joinRoom, getUserMedia, LocalRoom };

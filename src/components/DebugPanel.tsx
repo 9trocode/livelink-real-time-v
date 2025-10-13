@@ -7,79 +7,48 @@ import { sessionService } from '@/lib/sessions';
 
 export function DebugPanel() {
   const { user } = useAuth();
-  const [backendHealth, setBackendHealth] = useState<'unknown' | 'healthy' | 'error'>('unknown');
-  const [wsStatus, setWsStatus] = useState<'unknown' | 'connected' | 'error'>('unknown');
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [storageHealth, setStorageHealth] = useState<'unknown' | 'healthy' | 'error'>('unknown');
+  const [sessionCount, setSessionCount] = useState<number>(0);
   const [testResults, setTestResults] = useState<string[]>([]);
 
-  const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-  const WS_HOST = import.meta.env.VITE_WS_HOST || 'localhost';
-  const WS_PORT = import.meta.env.VITE_WS_PORT || '3001';
-
   useEffect(() => {
-    checkBackendHealth();
-    checkAuthToken();
+    checkStorageHealth();
+    checkSessionCount();
   }, [user]);
 
   const addTestResult = (result: string) => {
     setTestResults(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${result}`]);
   };
 
-  const checkBackendHealth = async () => {
+  const checkStorageHealth = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/health`);
-      if (response.ok) {
-        const data = await response.json();
-        setBackendHealth('healthy');
-        addTestResult(`Backend healthy - ${data.signaling?.activeSessions || 0} active sessions`);
+      // Test basic KV operations
+      await window.spark.kv.set('health_check', Date.now());
+      const value = await window.spark.kv.get<number>('health_check');
+      if (value) {
+        setStorageHealth('healthy');
+        addTestResult('Local storage is healthy');
+        await window.spark.kv.delete('health_check');
       } else {
-        setBackendHealth('error');
-        addTestResult(`Backend error - HTTP ${response.status}`);
+        setStorageHealth('error');
+        addTestResult('Local storage test failed');
       }
     } catch (error) {
-      setBackendHealth('error');
-      addTestResult(`Backend connection failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      setStorageHealth('error');
+      addTestResult(`Storage error: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
-  const checkAuthToken = async () => {
+  const checkSessionCount = async () => {
     try {
-      const token = await window.spark.kv.get<string>('echolive_auth_token');
-      setAuthToken(token || null);
-      if (token) {
-        addTestResult('Auth token found in storage');
-      } else {
-        addTestResult('No auth token found');
+      if (user) {
+        const sessions = await sessionService.getUserSessions(user.id);
+        setSessionCount(sessions.length);
+        addTestResult(`Found ${sessions.length} user sessions`);
       }
     } catch (error) {
-      addTestResult(`Error checking auth token: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      addTestResult(`Error counting sessions: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
-  };
-
-  const testWebSocketConnection = () => {
-    const wsUrl = `ws://${WS_HOST}:${WS_PORT}`;
-    addTestResult(`Attempting WebSocket connection to ${wsUrl}`);
-    
-    const ws = new WebSocket(wsUrl);
-    
-    const timeout = setTimeout(() => {
-      ws.close();
-      setWsStatus('error');
-      addTestResult('WebSocket connection timeout');
-    }, 5000);
-
-    ws.onopen = () => {
-      clearTimeout(timeout);
-      setWsStatus('connected');
-      addTestResult('WebSocket connected successfully');
-      ws.close();
-    };
-
-    ws.onerror = (error) => {
-      clearTimeout(timeout);
-      setWsStatus('error');
-      addTestResult(`WebSocket error: ${error}`);
-    };
   };
 
   const testCreateSession = async () => {
@@ -102,11 +71,81 @@ export function DebugPanel() {
       try {
         await sessionService.endSession(session.id);
         addTestResult('Test session cleaned up');
+        checkSessionCount(); // Refresh count
       } catch (error) {
         addTestResult('Failed to clean up test session');
       }
     } catch (error) {
       addTestResult(`Session creation failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  const testJoinSession = async () => {
+    if (!user) {
+      addTestResult('Cannot test session join - no user logged in');
+      return;
+    }
+
+    try {
+      addTestResult('Creating session for join test...');
+      const session = await sessionService.createSession({
+        type: 'public',
+        title: 'Join Test Session',
+        maxParticipants: 5
+      }, user.id);
+
+      addTestResult('Testing session join...');
+      await sessionService.joinSession(session.id, user.id);
+      addTestResult('Join test successful (already participant)');
+      
+      // Clean up
+      await sessionService.endSession(session.id);
+      addTestResult('Join test session cleaned up');
+    } catch (error) {
+      addTestResult(`Join test failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  const testModeratorControls = async () => {
+    if (!user) {
+      addTestResult('Cannot test moderator controls - no user logged in');
+      return;
+    }
+
+    try {
+      addTestResult('Testing moderator controls...');
+      
+      // Create test session
+      const session = await sessionService.createSession({
+        type: 'private',
+        title: 'Moderator Test Session',
+        maxParticipants: 10
+      }, user.id);
+
+      // Test mute controls
+      await sessionService.muteParticipant(session.id, 'test_participant', true);
+      addTestResult('Mute control test passed');
+
+      // Test session settings
+      await sessionService.updateSessionSettings(session.id, {
+        allowParticipantVideo: false,
+        lockSession: true
+      });
+      addTestResult('Session settings update test passed');
+
+      // Verify settings
+      const settings = await sessionService.getSessionSettings(session.id);
+      if (settings.lockSession && !settings.allowParticipantVideo) {
+        addTestResult('Session settings verification passed');
+      } else {
+        addTestResult('Session settings verification failed');
+      }
+
+      // Clean up
+      await sessionService.endSession(session.id);
+      addTestResult('Moderator test session cleaned up');
+    } catch (error) {
+      addTestResult(`Moderator controls test failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
@@ -117,27 +156,21 @@ export function DebugPanel() {
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Debug Panel</CardTitle>
+        <CardTitle>Debug Panel - Local Mode</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Backend API:</span>
-              <Badge variant={backendHealth === 'healthy' ? 'default' : backendHealth === 'error' ? 'destructive' : 'secondary'}>
-                {backendHealth}
+              <span className="text-sm font-medium">Local Storage:</span>
+              <Badge variant={storageHealth === 'healthy' ? 'default' : storageHealth === 'error' ? 'destructive' : 'secondary'}>
+                {storageHealth}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">WebSocket:</span>
-              <Badge variant={wsStatus === 'connected' ? 'default' : wsStatus === 'error' ? 'destructive' : 'secondary'}>
-                {wsStatus}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Auth Token:</span>
-              <Badge variant={authToken ? 'default' : 'secondary'}>
-                {authToken ? 'Present' : 'Missing'}
+              <span className="text-sm font-medium">Session Count:</span>
+              <Badge variant="outline">
+                {sessionCount}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
@@ -146,24 +179,35 @@ export function DebugPanel() {
                 {user ? user.displayName : 'None'}
               </Badge>
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Mode:</span>
+              <Badge variant="default">
+                Local Only
+              </Badge>
+            </div>
           </div>
           
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">Configuration:</p>
-            <p className="text-xs">API: {API_BASE_URL}</p>
-            <p className="text-xs">WS: {WS_HOST}:{WS_PORT}</p>
+            <p className="text-xs">✅ No backend required</p>
+            <p className="text-xs">✅ Spark KV storage</p>
+            <p className="text-xs">✅ Local session management</p>
+            <p className="text-xs">✅ Moderator controls</p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={checkBackendHealth}>
-            Test API
-          </Button>
-          <Button size="sm" variant="outline" onClick={testWebSocketConnection}>
-            Test WebSocket
+          <Button size="sm" variant="outline" onClick={checkStorageHealth}>
+            Test Storage
           </Button>
           <Button size="sm" variant="outline" onClick={testCreateSession} disabled={!user}>
             Test Session
+          </Button>
+          <Button size="sm" variant="outline" onClick={testJoinSession} disabled={!user}>
+            Test Join
+          </Button>
+          <Button size="sm" variant="outline" onClick={testModeratorControls} disabled={!user}>
+            Test Moderator
           </Button>
           <Button size="sm" variant="outline" onClick={clearResults}>
             Clear

@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { sessionService } from './sessions';
 
 export interface User {
   id: string;
@@ -39,14 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           isOwner: sparkUser.isOwner
         };
         setUser(user);
-        
-        // Create backend auth token for API calls
-        try {
-          await sessionService.createAuthToken(user);
-        } catch (error) {
-          console.error('Failed to create auth token:', error);
-        }
-        
         setIsLoading(false);
         return;
       }
@@ -55,13 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const guestUser = await window.spark.kv.get<User>('echolive_guest_user');
       if (guestUser) {
         setUser(guestUser);
-        
-        // Create backend auth token for guest user
-        try {
-          await sessionService.createAuthToken(guestUser);
-        } catch (error) {
-          console.error('Failed to create auth token for guest:', error);
-        }
       }
     } catch (error) {
       console.error('Auth initialization error:', error);
@@ -82,9 +66,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           isOwner: sparkUser.isOwner
         };
         setUser(user);
-        
-        // Create backend auth token
-        await sessionService.createAuthToken(user);
         return;
       }
 
@@ -93,9 +74,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         displayName: displayName.trim()
       };
-      
-      // Create backend auth token first
-      await sessionService.createAuthToken(guestUser);
       
       // Store guest user locally
       await window.spark.kv.set('echolive_guest_user', guestUser);
@@ -109,7 +87,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       await window.spark.kv.delete('echolive_guest_user');
-      await window.spark.kv.delete('echolive_auth_token');
     } catch (error) {
       console.error('Logout error:', error);
     }

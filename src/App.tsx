@@ -56,8 +56,7 @@ function AppContent() {
     const loadPublicSessions = async () => {
       try {
         const activeSessions = await sessionService.getActiveSessions();
-        const publicOnly = activeSessions.filter(s => s.type === 'public');
-        setPublicSessions(publicOnly);
+        setPublicSessions(activeSessions);
       } catch (error) {
         console.error('Failed to load public sessions:', error);
       }
@@ -91,8 +90,7 @@ function AppContent() {
       // Refresh public sessions if this is a public session
       if (newSession.type === 'public') {
         const activeSessions = await sessionService.getActiveSessions();
-        const publicOnly = activeSessions.filter(s => s.type === 'public');
-        setPublicSessions(publicOnly);
+        setPublicSessions(activeSessions);
       }
       
       toast.success('Session created successfully!')
