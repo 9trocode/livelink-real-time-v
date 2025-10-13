@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { User, Session, Invite } from './types.js';
 
 const dbPath = process.env.TEMP_DB || './db/echolive.db';
-export const db: Database.Database = new Database(dbPath);
+export const db = new Database(dbPath);
 
 // Enable WAL mode for better concurrency
 db.pragma('journal_mode = WAL');
@@ -68,15 +68,51 @@ const insertSession = db.prepare(`
 `);
 
 const getSessionById = db.prepare(`
-  SELECT * FROM sessions WHERE id = ?
+  SELECT 
+    id,
+    host_id as hostId,
+    type,
+    status,
+    participants,
+    invite_code as inviteCode,
+    mock_config as mockConfig,
+    created_at as createdAt,
+    title,
+    description,
+    max_participants as maxParticipants
+  FROM sessions WHERE id = ?
 `);
 
 const getSessionsByHostId = db.prepare(`
-  SELECT * FROM sessions WHERE host_id = ? ORDER BY created_at DESC
+  SELECT 
+    id,
+    host_id as hostId,
+    type,
+    status,
+    participants,
+    invite_code as inviteCode,
+    mock_config as mockConfig,
+    created_at as createdAt,
+    title,
+    description,
+    max_participants as maxParticipants
+  FROM sessions WHERE host_id = ? ORDER BY created_at DESC
 `);
 
 const getActivePublicSessions = db.prepare(`
-  SELECT * FROM sessions 
+  SELECT 
+    id,
+    host_id as hostId,
+    type,
+    status,
+    participants,
+    invite_code as inviteCode,
+    mock_config as mockConfig,
+    created_at as createdAt,
+    title,
+    description,
+    max_participants as maxParticipants
+  FROM sessions 
   WHERE status = 'live' AND type = 'public' 
   ORDER BY created_at DESC
 `);
@@ -98,7 +134,12 @@ const insertInvite = db.prepare(`
 `);
 
 const getInviteByCode = db.prepare(`
-  SELECT * FROM invites WHERE code = ? AND used = 0
+  SELECT 
+    session_id as sessionId,
+    code,
+    used,
+    created_at as createdAt
+  FROM invites WHERE code = ? AND used = 0
 `);
 
 const markInviteAsUsed = db.prepare(`
@@ -124,6 +165,9 @@ export function createSession(session: Omit<Session, 'id' | 'createdAt'> & { id:
   );
   
   const result = getSessionById.get(session.id);
+  if (!result) {
+    throw new Error(`Failed to retrieve created session with id: ${session.id}`);
+  }
   return result as Session;
 }
 

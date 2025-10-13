@@ -59,11 +59,12 @@ router.post('/', verifyJWT, async (req: Request & { user?: User }, res: Response
     let parsedMockConfig: MockConfig | undefined;
     if (mockConfig) {
       try {
-        parsedMockConfig = typeof mockConfig === 'string' ? JSON.parse(mockConfig) : mockConfig;
-        if (!parsedMockConfig || !parsedMockConfig.roles || !Array.isArray(parsedMockConfig.roles) || 
-            typeof parsedMockConfig.timer !== 'number') {
+        const parsed = typeof mockConfig === 'string' ? JSON.parse(mockConfig) : mockConfig;
+        if (!parsed || !parsed.roles || !Array.isArray(parsed.roles) || 
+            typeof parsed.timer !== 'number') {
           throw new Error('Invalid mock config structure');
         }
+        parsedMockConfig = parsed;
       } catch (error) {
         return res.status(400).json({
           error: 'Bad Request',
