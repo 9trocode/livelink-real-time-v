@@ -27,11 +27,11 @@ A full-featured video conferencing platform with guest authentication, multiple 
   - Success criteria: Sessions created with proper privacy controls and shareable links
 
 - **Real-time Video Integration**
-  - Functionality: Join RealtimeKit rooms, manage audio/video tracks, display participant feeds
-  - Purpose: Enable actual video communication with professional-grade quality
+  - Functionality: WebRTC peer-to-peer video streaming with mesh network topology for up to 8 participants, automatic media track management, and real-time audio/video synchronization
+  - Purpose: Enable actual video communication with professional-grade quality using browser-native WebRTC APIs
   - Trigger: Join session from dashboard or invite link
-  - Progression: Media Permission → Room Join → Track Publishing → Live Communication
-  - Success criteria: Stable video/audio communication with intuitive controls
+  - Progression: Media Permission → WebSocket Signaling → WebRTC Peer Connection → ICE Negotiation → Live Communication
+  - Success criteria: Stable video/audio communication with sub-500ms latency and intuitive controls
 
 - **Real-time Participant Updates & Notifications**
   - Functionality: Live participant tracking, join/leave notifications, connection status monitoring, and activity feed

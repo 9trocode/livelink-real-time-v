@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Video, Users, Plus, Clock, Share } from '@phosphor-icons/react'
 import { ParticipantCounter } from './ParticipantCounter'
+import { DeveloperHelp } from './DeveloperHelp'
+import { VideoTest } from './VideoTest'
 import type { Session } from '../App'
 
 interface DashboardProps {
@@ -16,25 +18,32 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
 
   if (userSessions.length === 0) {
     return (
-      <div className="text-center py-16">
-        <div className="relative">
-          <div className="w-20 h-20 glass-card rounded-full flex items-center justify-center mx-auto mb-6">
-            <Video className="w-10 h-10 text-accent" />
+      <div className="space-y-8">
+        <div className="text-center py-16">
+          <div className="relative">
+            <div className="w-20 h-20 glass-card rounded-full flex items-center justify-center mx-auto mb-6">
+              <Video className="w-10 h-10 text-accent" />
+            </div>
+            <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 to-accent/20 rounded-full blur-xl -z-10 animate-pulse"></div>
           </div>
-          <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 to-accent/20 rounded-full blur-xl -z-10 animate-pulse"></div>
+          <h3 className="text-2xl font-bold text-white mb-3">Ready to go live?</h3>
+          <p className="text-white/70 mb-8 max-w-md mx-auto leading-relaxed">
+            Create your first session to connect with others. Host public streams, 
+            private meetings, or practice interviews with AI feedback.
+          </p>
+          <Button 
+            onClick={onCreateSession} 
+            className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white shadow-lg shadow-primary/25 border-0 gap-2 px-8 py-6 text-lg"
+          >
+            <Plus className="w-5 h-5" />
+            Create Your First Session
+          </Button>
         </div>
-        <h3 className="text-2xl font-bold text-white mb-3">Ready to go live?</h3>
-        <p className="text-white/70 mb-8 max-w-md mx-auto leading-relaxed">
-          Create your first session to connect with others. Host public streams, 
-          private meetings, or practice interviews with AI feedback.
-        </p>
-        <Button 
-          onClick={onCreateSession} 
-          className="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white shadow-lg shadow-primary/25 border-0 gap-2 px-8 py-6 text-lg"
-        >
-          <Plus className="w-5 h-5" />
-          Create Your First Session
-        </Button>
+        
+        <div className="grid gap-8 md:grid-cols-2">
+          <VideoTest />
+          <DeveloperHelp />
+        </div>
       </div>
     )
   }

@@ -26,6 +26,7 @@ import { useAuth } from '@/lib/auth'
 import { joinRoom, getUserMedia, type Room, type Participant } from '@/lib/realtime'
 import { ParticipantCounter } from './ParticipantCounter'
 import { NotificationBanner } from './NotificationBanner'
+import { ConnectionStatus } from './ConnectionStatus'
 import { ModeratorControls } from './ModeratorControls'
 import { SessionControlService, sendSessionControl } from './SessionControlService'
 import { SessionRecorder } from './SessionRecorder'
@@ -101,21 +102,34 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
           remoteVideoRefs.current.delete(participant.id)
         }
 
-        webRTCRoom.onTrackAdded = (track, participant) => {
-          console.log('Track added:', track.kind, 'from', participant.displayName)
+        webRTCRoom.onRemoteStreamChanged = (userId, stream) => {
+          console.log('Remote stream changed for user:', userId, stream ? 'stream available' : 'stream removed')
           
-          if (track.kind === 'video') {
-            // Find or create video element for this participant
-            const videoElement = remoteVideoRefs.current.get(participant.id)
+          if (stream) {
+            // Find video element for this participant
+            const videoElement = remoteVideoRefs.current.get(userId)
             if (videoElement) {
-              videoElement.srcObject = track.stream
+              videoElement.srcObject = stream
               videoElement.play().catch(console.error)
+            }
+          } else {
+            // Clear video element
+            const videoElement = remoteVideoRefs.current.get(userId)
+            if (videoElement) {
+              videoElement.srcObject = null
             }
           }
         }
 
         setIsConnecting(false)
-        toast.success('Connected to video session')
+        
+        // Show different success messages based on connection type
+        const isWebRTCRoom = 'ws' in webRTCRoom;
+        if (isWebRTCRoom && (webRTCRoom as any).ws && (webRTCRoom as any).ws.readyState === WebSocket.OPEN) {
+          toast.success('Connected to live video session - other users can join!')
+        } else {
+          toast.success('Video preview ready - run backend server to enable live streaming')
+        }
 
       } catch (error) {
         console.error('Error initializing room:', error)
@@ -423,6 +437,11 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col">
+        {/* Connection Status */}
+        <div className="px-4 pt-4">
+          <ConnectionStatus sessionId={session.id} />
+        </div>
+        
         {/* Notification Banner */}
         <NotificationBanner sessionId={session.id} className="px-4 pt-4" />
         
