@@ -28,7 +28,11 @@ import { ParticipantCounter } from './ParticipantCounter'
 import { NotificationBanner } from './NotificationBanner'
 import { ModeratorControls } from './ModeratorControls'
 import { SessionControlService, sendSessionControl } from './SessionControlService'
+import { SessionRecorder } from './SessionRecorder'
+import { MockInterviewInterface, type InterviewResults } from './MockInterviewInterface'
+import { InterviewResults as InterviewResultsComponent } from './InterviewResults'
 import type { Session } from '../App'
+import type { MockInterviewConfig, InterviewQuestion } from './MockInterviewSetup'
 
 interface VideoSessionViewProps {
   session: Session
@@ -36,7 +40,7 @@ interface VideoSessionViewProps {
   onLeaveSession: () => void
 }
 
-export default function VideoSessionView({ session, onEndSession, onLeaveSession }: VideoSessionViewProps) {
+function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSessionViewProps) {
   const { user } = useAuth()
   const [room, setRoom] = useState<Room | null>(null)
   const [localStream, setLocalStream] = useState<MediaStream | null>(null)
@@ -51,6 +55,8 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
   
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map())
+
+  const userIsHost = session.hostId === user?.id
 
   // Initialize WebRTC connection
   useEffect(() => {
@@ -238,7 +244,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
   const handleEndSession = async () => {
     try {
       // Send end session control to all participants
-      if (isHost) {
+      if (userIsHost) {
         await sendSessionControl({
           type: 'end_session',
           sessionId: session.id,
@@ -381,7 +387,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
           
           <div className="flex items-center gap-2">
             <ParticipantCounter sessionId={session.id} />
-            {isHost && (
+            {userIsHost && (
               <Button 
                 variant="outline" 
                 size="sm" 
@@ -411,7 +417,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
         <NotificationBanner sessionId={session.id} className="px-4 pt-4" />
         
         {/* Moderator Controls */}
-        {isHost && showModeratorControls && (
+        {userIsHost && showModeratorControls && (
           <div className="px-4 pt-4">
             <ModeratorControls
               session={session}
@@ -495,9 +501,9 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
                       <Button
                         size="sm"
                         variant="destructive"
-                        onClick={isHost ? handleEndSession : handleLeave}
+                        onClick={userIsHost ? handleEndSession : handleLeave}
                         className="rounded-full w-12 h-12"
-                        title={isHost ? "End session for everyone" : "Leave session"}
+                        title={userIsHost ? "End session for everyone" : "Leave session"}
                       >
                         <PhoneDisconnect className="w-5 h-5" />
                       </Button>
@@ -579,6 +585,15 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
                   Export Notes
                 </Button>
               </div>
+              
+              {/* Recording Controls for Mock Interview */}
+              <div className="p-4 border-t">
+                <SessionRecorder
+                  sessionId={session.id}
+                  isHost={userIsHost}
+                  localStream={localStream}
+                />
+              </div>
             </div>
           ) : (
             // Regular Participants Sidebar
@@ -645,6 +660,15 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
                     )}
                   </div>
                 </div>
+
+                {/* Recording Controls */}
+                <div className="border-t">
+                  <SessionRecorder
+                    sessionId={session.id}
+                    isHost={userIsHost}
+                    localStream={localStream}
+                  />
+                </div>
               </div>
             </>
           )}
@@ -652,5 +676,66 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
       </div>
       </div>
     </div>
+  )
+}
+
+// Main wrapper component that handles routing between regular sessions and mock interviews
+export default function VideoSessionView({ session, onEndSession, onLeaveSession }: VideoSessionViewProps) {
+  const [interviewResults, setInterviewResults] = useState<InterviewResults | null>(null)
+  const [showInterviewResults, setShowInterviewResults] = useState(false)
+
+  // Check if this is a mock interview with AI-generated questions
+  const hasAIQuestions = session.mockConfig && 
+    typeof session.mockConfig === 'object' && 
+    'questions' in session.mockConfig && 
+    Array.isArray(session.mockConfig.questions) &&
+    'role' in session.mockConfig &&
+    'level' in session.mockConfig
+
+  const isMockInterviewWithAI = session.type === 'mock' && hasAIQuestions
+  
+  // Type assertion is safe here because we checked all required properties above
+  const mockConfigWithQuestions = hasAIQuestions ? 
+    session.mockConfig as unknown as (MockInterviewConfig & { questions: InterviewQuestion[] }) : 
+    undefined
+
+  // For mock interviews with AI questions, show the interview interface
+  if (isMockInterviewWithAI && mockConfigWithQuestions && !showInterviewResults) {
+    return (
+      <MockInterviewInterface
+        config={mockConfigWithQuestions}
+        questions={mockConfigWithQuestions.questions}
+        onComplete={(results) => {
+          setInterviewResults(results)
+          setShowInterviewResults(true)
+        }}
+        onExit={onLeaveSession}
+      />
+    )
+  }
+
+  // Show interview results
+  if (showInterviewResults && mockConfigWithQuestions && interviewResults) {
+    return (
+      <InterviewResultsComponent
+        config={mockConfigWithQuestions}
+        questions={mockConfigWithQuestions.questions}
+        results={interviewResults}
+        onStartNew={() => {
+          setShowInterviewResults(false)
+          setInterviewResults(null)
+        }}
+        onBackToDashboard={onLeaveSession}
+      />
+    )
+  }
+
+  // For regular sessions or legacy mock interviews, show the regular video session
+  return (
+    <RegularVideoSession 
+      session={session} 
+      onEndSession={onEndSession} 
+      onLeaveSession={onLeaveSession} 
+    />
   )
 }
