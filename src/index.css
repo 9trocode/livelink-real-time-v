@@ -11,18 +11,18 @@
     @apply bg-background text-foreground antialiased;
   }
   
-  /* Railway glassmorphism utilities */
+  /* Railway glassmorphism utilities - Enhanced visibility */
   .glass {
-    @apply bg-white/[0.03] backdrop-blur-xl border border-white/[0.08];
+    @apply bg-white/[0.05] backdrop-blur-xl border border-white/[0.12];
   }
   
   .glass-card {
-    @apply bg-white/[0.015] backdrop-blur-2xl border border-white/[0.04] rounded-xl;
+    @apply bg-white/[0.025] backdrop-blur-2xl border border-white/[0.08] rounded-xl;
   }
   
-  /* Railway gradient backgrounds */
+  /* Railway gradient backgrounds - Enhanced contrast */
   .gradient-bg {
-    background: radial-gradient(ellipse at top, oklch(0.12 0.02 250) 0%, oklch(0.08 0.008 240) 50%, oklch(0.06 0.004 230) 100%);
+    background: radial-gradient(ellipse at top, oklch(0.14 0.025 250) 0%, oklch(0.10 0.012 240) 50%, oklch(0.08 0.008 230) 100%);
   }
   
   /* Custom scrollbar */
@@ -39,42 +39,42 @@
   }
 }
 
-/* Railway-inspired Dark Theme */
+/* Railway-inspired Dark Theme - Enhanced Contrast */
 :root {
-  --background: oklch(0.07 0.005 240);
-  --foreground: oklch(0.92 0.01 240);
-  --card: oklch(0.09 0.008 240);
-  --card-foreground: oklch(0.92 0.01 240);
-  --popover: oklch(0.08 0.006 240);
-  --popover-foreground: oklch(0.92 0.01 240);
-  --primary: oklch(0.75 0.15 285);
-  --primary-foreground: oklch(0.08 0.005 240);
-  --secondary: oklch(0.14 0.012 240);
-  --secondary-foreground: oklch(0.85 0.015 240);
-  --muted: oklch(0.12 0.01 240);
-  --muted-foreground: oklch(0.58 0.012 240);
-  --accent: oklch(0.78 0.12 220);
-  --accent-foreground: oklch(0.08 0.005 240);
-  --destructive: oklch(0.68 0.18 25);
+  --background: oklch(0.08 0.006 240);
+  --foreground: oklch(0.95 0.008 240);
+  --card: oklch(0.11 0.01 240);
+  --card-foreground: oklch(0.95 0.008 240);
+  --popover: oklch(0.10 0.008 240);
+  --popover-foreground: oklch(0.95 0.008 240);
+  --primary: oklch(0.78 0.16 285);
+  --primary-foreground: oklch(0.06 0.005 240);
+  --secondary: oklch(0.16 0.014 240);
+  --secondary-foreground: oklch(0.88 0.012 240);
+  --muted: oklch(0.14 0.012 240);
+  --muted-foreground: oklch(0.62 0.010 240);
+  --accent: oklch(0.82 0.14 220);
+  --accent-foreground: oklch(0.06 0.005 240);
+  --destructive: oklch(0.70 0.20 25);
   --destructive-foreground: oklch(0.98 0.005 240);
-  --border: oklch(0.18 0.015 240);
-  --input: oklch(0.16 0.012 240);
-  --ring: oklch(0.75 0.15 285);
+  --border: oklch(0.22 0.018 240);
+  --input: oklch(0.18 0.015 240);
+  --ring: oklch(0.78 0.16 285);
   --radius: 0.75rem;
   
-  /* Railway status colors - more muted and professional */
-  --success: oklch(0.65 0.12 150);
+  /* Railway status colors - Enhanced visibility */
+  --success: oklch(0.68 0.14 150);
   --success-foreground: oklch(0.98 0.005 240);
-  --warning: oklch(0.72 0.15 65);
-  --warning-foreground: oklch(0.08 0.005 240);
-  --info: oklch(0.68 0.12 210);
+  --warning: oklch(0.75 0.16 65);
+  --warning-foreground: oklch(0.06 0.005 240);
+  --info: oklch(0.70 0.14 210);
   --info-foreground: oklch(0.98 0.005 240);
   
-  /* Railway gradient colors - subtle and elegant */
-  --gradient-start: oklch(0.75 0.15 285);
-  --gradient-end: oklch(0.78 0.12 220);
-  --glow-primary: oklch(0.75 0.15 285 / 0.2);
-  --glow-accent: oklch(0.78 0.12 220 / 0.15);
+  /* Railway gradient colors - More vibrant */
+  --gradient-start: oklch(0.78 0.16 285);
+  --gradient-end: oklch(0.82 0.14 220);
+  --glow-primary: oklch(0.78 0.16 285 / 0.25);
+  --glow-accent: oklch(0.82 0.14 220 / 0.20);
 }
 
 @theme {

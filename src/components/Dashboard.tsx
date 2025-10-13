@@ -41,29 +41,29 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
 
   const getStatusColor = (status: Session['status']) => {
     switch (status) {
-      case 'live': return 'bg-green-400'
-      case 'waiting': return 'bg-yellow-400'
-      case 'ended': return 'bg-gray-400'
-      default: return 'bg-gray-400'
+      case 'live': return 'bg-green-500 shadow-green-500/50'
+      case 'waiting': return 'bg-yellow-500 shadow-yellow-500/50'
+      case 'ended': return 'bg-gray-500 shadow-gray-500/50'
+      default: return 'bg-gray-500 shadow-gray-500/50'
     }
   }
 
   const getTypeBadge = (type: Session['type']) => {
     switch (type) {
       case 'public': 
-        return <Badge className="bg-green-500/20 text-green-400 border-green-500/30">Public</Badge>
+        return <Badge className="bg-green-500/25 text-green-300 border-green-500/40 font-medium px-3 py-1">Public Stream</Badge>
       case 'private': 
-        return <Badge className="bg-yellow-500/20 text-yellow-400 border-yellow-500/30">Private</Badge>
+        return <Badge className="bg-yellow-500/25 text-yellow-300 border-yellow-500/40 font-medium px-3 py-1">Private Meeting</Badge>
       case 'mock': 
-        return <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30">Interview</Badge>
+        return <Badge className="bg-blue-500/25 text-blue-300 border-blue-500/40 font-medium px-3 py-1">Mock Interview</Badge>
     }
   }
 
   const getTypeIcon = (type: Session['type']) => {
     switch (type) {
-      case 'public': return <Users className="w-4 h-4 text-green-400" />
-      case 'private': return <Share className="w-4 h-4 text-yellow-400" />
-      case 'mock': return <Video className="w-4 h-4 text-blue-400" />
+      case 'public': return <Users className="w-5 h-5 text-green-300" />
+      case 'private': return <Share className="w-5 h-5 text-yellow-300" />
+      case 'mock': return <Video className="w-5 h-5 text-blue-300" />
     }
   }
 
@@ -85,30 +85,32 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {userSessions.map((session) => (
-          <Card key={session.id} className="glass-card hover:bg-white/[0.03] transition-all duration-300 group">
+          <Card key={session.id} className="glass-card hover:bg-white/[0.04] transition-all duration-300 group border-white/[0.1] shadow-xl shadow-black/20">
             <CardHeader className="pb-4">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <CardTitle className="text-lg text-white leading-tight group-hover:text-white/90">
+                  <CardTitle className="text-lg text-white leading-tight group-hover:text-white/90 font-semibold">
                     {session.title}
                   </CardTitle>
-                  <CardDescription className="mt-2 text-white/60">
+                  <CardDescription className="mt-2 text-white/65 leading-relaxed">
                     {session.description || `Created ${new Date(session.createdAt).toLocaleDateString()}`}
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
-                  {getTypeIcon(session.type)}
-                  <div className={`w-2 h-2 rounded-full ${getStatusColor(session.status)} animate-pulse`} />
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.08]">
+                    {getTypeIcon(session.type)}
+                  </div>
+                  <div className={`w-3 h-3 rounded-full ${getStatusColor(session.status)} ${session.status === 'live' ? 'animate-pulse' : ''} shadow-lg`} />
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 pt-3">
+              <div className="flex items-center gap-3 pt-4">
                 {getTypeBadge(session.type)}
                 {session.status === 'live' ? (
                   <ParticipantCounter sessionId={session.id} showDetails={false} />
                 ) : (
-                  <Badge className="bg-white/5 text-white/70 border-white/20">
-                    <Users className="w-3 h-3 mr-1" />
+                  <Badge className="bg-white/[0.08] text-white/80 border-white/[0.15] px-3 py-1">
+                    <Users className="w-3 h-3 mr-1.5" />
                     {Array.isArray(session.participants) ? session.participants.length : 0}/{session.maxParticipants}
                   </Badge>
                 )}
@@ -116,26 +118,32 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
             </CardHeader>
 
             <CardContent className="pt-0">
-              <div className="flex items-center gap-2 text-sm text-white/60 mb-4">
-                <Clock className="w-4 h-4" />
-                <span className="capitalize">{session.status}</span>
+              <div className="flex items-center gap-2 text-sm text-white/70 mb-6 p-3 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                <Clock className="w-4 h-4 text-accent" />
+                <span className="capitalize font-medium">{session.status}</span>
                 {session.status === 'live' && (
-                  <span className="text-green-400 font-medium">• LIVE</span>
+                  <>
+                    <span className="text-white/50">•</span>
+                    <span className="text-green-400 font-semibold flex items-center gap-1">
+                      <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+                      LIVE NOW
+                    </span>
+                  </>
                 )}
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex gap-3">
                 {session.status === 'live' || session.status === 'waiting' ? (
                   <Button 
                     onClick={() => onJoinSession(session)} 
                     size="sm" 
-                    className="flex-1 bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white border-0"
+                    className="flex-1 bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white border-0 shadow-lg shadow-primary/25 gap-2 py-6"
                   >
-                    <Video className="w-4 h-4 mr-2" />
-                    {session.status === 'live' ? 'Join' : 'Start'}
+                    <Video className="w-4 h-4" />
+                    {session.status === 'live' ? 'Join Session' : 'Start Session'}
                   </Button>
                 ) : (
-                  <Button disabled size="sm" className="flex-1 bg-white/10 text-white/50">
+                  <Button disabled size="sm" className="flex-1 bg-white/[0.05] text-white/50 border border-white/[0.08] py-6">
                     Session Ended
                   </Button>
                 )}
@@ -144,7 +152,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
                   <Button 
                     variant="outline" 
                     size="sm"
-                    className="bg-white/5 border-white/20 text-white hover:bg-white/10"
+                    className="bg-white/[0.08] border-white/[0.15] text-white/90 hover:bg-white/[0.12] hover:text-white py-6 px-4"
                   >
                     <Share className="w-4 h-4" />
                   </Button>
