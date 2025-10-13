@@ -191,6 +191,42 @@ export const sessionService = {
     }
   },
 
+  // Moderator controls
+  async muteParticipant(sessionId: string, participantId: string, muted: boolean): Promise<void> {
+    try {
+      await apiCall(`/sessions/${sessionId}/participants/${participantId}/mute`, {
+        method: 'POST',
+        body: JSON.stringify({ muted }),
+      });
+    } catch (error) {
+      console.error('Failed to mute participant:', error);
+      throw error;
+    }
+  },
+
+  async removeParticipant(sessionId: string, participantId: string): Promise<void> {
+    try {
+      await apiCall(`/sessions/${sessionId}/participants/${participantId}/remove`, {
+        method: 'POST',
+      });
+    } catch (error) {
+      console.error('Failed to remove participant:', error);
+      throw error;
+    }
+  },
+
+  async updateSessionSettings(sessionId: string, settings: { allowParticipantVideo?: boolean; allowParticipantAudio?: boolean; lockSession?: boolean }): Promise<void> {
+    try {
+      await apiCall(`/sessions/${sessionId}/settings`, {
+        method: 'PUT',
+        body: JSON.stringify(settings),
+      });
+    } catch (error) {
+      console.error('Failed to update session settings:', error);
+      throw error;
+    }
+  },
+
   // Helper method to create auth token for backend communication
   async createAuthToken(user: { id: string; displayName: string }): Promise<string> {
     try {

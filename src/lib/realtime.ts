@@ -12,6 +12,8 @@ export interface Participant {
   displayName: string;
   isHost: boolean;
   tracks: Track[];
+  isMuted?: boolean;
+  hasVideo?: boolean;
 }
 
 export interface Room {

@@ -18,13 +18,16 @@ import {
   Clock,
   Note,
   Eye,
-  EyeSlash
+  EyeSlash,
+  ShieldCheck
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth'
 import { joinRoom, getUserMedia, type Room, type Participant } from '@/lib/realtime'
 import { ParticipantCounter } from './ParticipantCounter'
 import { NotificationBanner } from './NotificationBanner'
+import { ModeratorControls } from './ModeratorControls'
+import { SessionControlService, sendSessionControl } from './SessionControlService'
 import type { Session } from '../App'
 
 interface VideoSessionViewProps {
@@ -44,6 +47,7 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
   const [timeElapsed, setTimeElapsed] = useState(0)
   const [participants, setParticipants] = useState<Participant[]>([])
   const [isConnecting, setIsConnecting] = useState(true)
+  const [showModeratorControls, setShowModeratorControls] = useState(false)
   
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map())
@@ -233,6 +237,16 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
 
   const handleEndSession = async () => {
     try {
+      // Send end session control to all participants
+      if (isHost) {
+        await sendSessionControl({
+          type: 'end_session',
+          sessionId: session.id,
+          fromUserId: user?.id || '',
+          fromDisplayName: user?.displayName || ''
+        })
+      }
+      
       if (room) {
         await room.leave()
       }
@@ -274,8 +288,48 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
     toast.success('Notes exported successfully')
   }
 
+  const handleParticipantMuted = (participantId: string, muted: boolean) => {
+    setParticipants(prev => 
+      prev.map(p => 
+        p.id === participantId ? { ...p, isMuted: muted } : p
+      )
+    )
+  }
+
+  const handleParticipantRemoved = (participantId: string) => {
+    setParticipants(prev => prev.filter(p => p.id !== participantId))
+    // In a real implementation, this would also disconnect the participant from WebRTC
+  }
+
+  const handleSessionLocked = (locked: boolean) => {
+    // In a real implementation, this would update session state to prevent new joins
+    console.log('Session lock status changed:', locked)
+  }
+
+  const handleMuteReceived = async (muted: boolean) => {
+    if (room && localStream) {
+      setIsMuted(muted)
+      await room.toggleAudio(!muted)
+      
+      localStream.getAudioTracks().forEach(track => {
+        track.enabled = !muted
+      })
+    }
+  }
+
+  const handleRemoveReceived = () => {
+    // Handle being removed from session
+    handleLeave()
+  }
+
+  const handleSessionEndedReceived = () => {
+    // Handle session being ended by host
+    onEndSession()
+  }
+
   const allParticipants = room?.localParticipant ? [room.localParticipant, ...participants] : participants
   const participantCount = allParticipants.length
+  const isHost = session.hostId === user?.id
 
   if (isConnecting) {
     return (
@@ -290,6 +344,15 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      {/* Session Control Service */}
+      <SessionControlService
+        session={session}
+        currentUserId={user?.id || ''}
+        onMuteReceived={handleMuteReceived}
+        onRemoveReceived={handleRemoveReceived}
+        onSessionEnded={handleSessionEndedReceived}
+      />
+      
       {/* Header */}
       <header className="bg-card border-b px-4 py-3">
         <div className="flex items-center justify-between">
@@ -318,6 +381,17 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
           
           <div className="flex items-center gap-2">
             <ParticipantCounter sessionId={session.id} />
+            {isHost && (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowModeratorControls(!showModeratorControls)}
+                className="gap-2"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {showModeratorControls ? 'Hide' : 'Show'} Controls
+              </Button>
+            )}
             {session.type !== 'public' && (
               <Button variant="outline" size="sm" onClick={handleCopyInviteLink} className="gap-2">
                 <Copy className="w-4 h-4" />
@@ -335,6 +409,21 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
       <div className="flex-1 flex flex-col">
         {/* Notification Banner */}
         <NotificationBanner sessionId={session.id} className="px-4 pt-4" />
+        
+        {/* Moderator Controls */}
+        {isHost && showModeratorControls && (
+          <div className="px-4 pt-4">
+            <ModeratorControls
+              session={session}
+              participants={allParticipants}
+              currentUserId={user?.id || ''}
+              currentUserDisplayName={user?.displayName || ''}
+              onParticipantMuted={handleParticipantMuted}
+              onParticipantRemoved={handleParticipantRemoved}
+              onSessionLocked={handleSessionLocked}
+            />
+          </div>
+        )}
         
         <div className="flex flex-1">
           {/* Video Area */}
@@ -406,8 +495,9 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
                       <Button
                         size="sm"
                         variant="destructive"
-                        onClick={handleEndSession}
+                        onClick={isHost ? handleEndSession : handleLeave}
                         className="rounded-full w-12 h-12"
+                        title={isHost ? "End session for everyone" : "Leave session"}
                       >
                         <PhoneDisconnect className="w-5 h-5" />
                       </Button>
@@ -519,6 +609,14 @@ export default function VideoSessionView({ session, onEndSession, onLeaveSession
                             <span className="ml-2 text-xs text-muted-foreground">(You)</span>
                           )}
                         </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          {participant.isMuted && (
+                            <Badge variant="secondary" className="text-xs">
+                              <MicrophoneSlash className="w-3 h-3 mr-1" />
+                              Muted
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-green-500 rounded-full" />
