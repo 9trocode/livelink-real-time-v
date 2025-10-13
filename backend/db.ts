@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { User, Session, Invite } from './types.js';
 
 const dbPath = process.env.TEMP_DB || './db/echolive.db';
-const db = new Database(dbPath);
+export const db: Database.Database = new Database(dbPath);
 
 // Enable WAL mode for better concurrency
 db.pragma('journal_mode = WAL');
@@ -123,7 +123,8 @@ export function createSession(session: Omit<Session, 'id' | 'createdAt'> & { id:
     session.createdAt
   );
   
-  return getSessionById.run(session.id) as Session;
+  const result = getSessionById.get(session.id);
+  return result as Session;
 }
 
 export function getSession(id: string): Session | undefined {
@@ -170,4 +171,4 @@ export function closeDatabase(): void {
 // Initialize database on import
 initDatabase();
 
-export default db;
+export { db as default };

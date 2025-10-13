@@ -60,7 +60,7 @@ router.post('/', verifyJWT, async (req: Request & { user?: User }, res: Response
     if (mockConfig) {
       try {
         parsedMockConfig = typeof mockConfig === 'string' ? JSON.parse(mockConfig) : mockConfig;
-        if (!parsedMockConfig.roles || !Array.isArray(parsedMockConfig.roles) || 
+        if (!parsedMockConfig || !parsedMockConfig.roles || !Array.isArray(parsedMockConfig.roles) || 
             typeof parsedMockConfig.timer !== 'number') {
           throw new Error('Invalid mock config structure');
         }
