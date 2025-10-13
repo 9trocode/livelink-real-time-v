@@ -46,7 +46,7 @@ export default function SessionBrowser({ sessions, onJoinSession }: SessionBrows
           const hostName = user?.displayName || 'Community Host'
           
           return (
-            <Card key={session.id} className="glass-card hover:bg-white/[0.03] transition-all duration-300 group border-white/[0.08]">
+            <Card key={session.id} className="glass-card hover:bg-white/[0.12] transition-all duration-300 group border-white/[0.2] bg-white/[0.08]">
               <CardHeader className="pb-4">
                 <div className="flex items-start gap-3">
                   <Avatar className="w-12 h-12 glass border border-white/[0.08]">

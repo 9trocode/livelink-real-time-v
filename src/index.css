@@ -13,11 +13,11 @@
   
   /* Railway glassmorphism utilities - Enhanced visibility */
   .glass {
-    @apply bg-white/[0.05] backdrop-blur-xl border border-white/[0.12];
+    @apply bg-white/[0.12] backdrop-blur-xl border border-white/[0.25];
   }
   
   .glass-card {
-    @apply bg-white/[0.025] backdrop-blur-2xl border border-white/[0.08] rounded-xl;
+    @apply bg-white/[0.08] backdrop-blur-2xl border border-white/[0.2] rounded-xl;
   }
   
   /* Railway gradient backgrounds - Enhanced contrast */
@@ -35,7 +35,7 @@
   }
   
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-white/20 rounded-full hover:bg-white/30;
+    @apply bg-white/40 rounded-full hover:bg-white/60;
   }
 }
 

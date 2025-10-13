@@ -268,24 +268,24 @@ function AppContent() {
       <main className="container mx-auto px-6 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
           <div className="flex justify-center">
-            <TabsList className="glass-card p-1 gap-1 bg-white/[0.03]">
+            <TabsList className="glass-card p-1 gap-1 bg-white/[0.1] backdrop-blur-xl">
               <TabsTrigger 
                 value="dashboard" 
-                className="gap-2 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white text-white/75"
+                className="gap-2 data-[state=active]:bg-white/[0.15] data-[state=active]:text-white text-white/85"
               >
                 <Video className="w-4 h-4" />
                 My Sessions
               </TabsTrigger>
               <TabsTrigger 
                 value="browse" 
-                className="gap-2 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white text-white/75"
+                className="gap-2 data-[state=active]:bg-white/[0.15] data-[state=active]:text-white text-white/85"
               >
                 <Users className="w-4 h-4" />
                 Browse Public
               </TabsTrigger>
               <TabsTrigger 
                 value="debug" 
-                className="gap-2 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white text-white/75"
+                className="gap-2 data-[state=active]:bg-white/[0.15] data-[state=active]:text-white text-white/85"
               >
                 <Wrench className="w-4 h-4" />
                 Debug

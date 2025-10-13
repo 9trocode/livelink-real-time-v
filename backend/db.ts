@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { User, Session, Invite } from './types.js';
 
 const dbPath = process.env.TEMP_DB || './db/echolive.db';
-export const db = new Database(dbPath);
+export const db: Database.Database = new Database(dbPath);
 
 // Enable WAL mode for better concurrency
 db.pragma('journal_mode = WAL');

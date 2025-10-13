@@ -85,7 +85,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {userSessions.map((session) => (
-          <Card key={session.id} className="glass-card hover:bg-white/[0.04] transition-all duration-300 group border-white/[0.1] shadow-xl shadow-black/20">
+          <Card key={session.id} className="glass-card hover:bg-white/[0.12] transition-all duration-300 group border-white/[0.2] shadow-xl shadow-black/40 bg-white/[0.08]">
             <CardHeader className="pb-4">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
@@ -97,7 +97,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.08]">
+                  <div className="p-2 rounded-lg bg-white/[0.12] border border-white/[0.25]">
                     {getTypeIcon(session.type)}
                   </div>
                   <div className={`w-3 h-3 rounded-full ${getStatusColor(session.status)} ${session.status === 'live' ? 'animate-pulse' : ''} shadow-lg`} />
@@ -109,7 +109,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
                 {session.status === 'live' ? (
                   <ParticipantCounter sessionId={session.id} showDetails={false} />
                 ) : (
-                  <Badge className="bg-white/[0.08] text-white/80 border-white/[0.15] px-3 py-1">
+                  <Badge className="bg-white/[0.15] text-white/90 border-white/[0.3] px-3 py-1">
                     <Users className="w-3 h-3 mr-1.5" />
                     {Array.isArray(session.participants) ? session.participants.length : 0}/{session.maxParticipants}
                   </Badge>
@@ -118,7 +118,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
             </CardHeader>
 
             <CardContent className="pt-0">
-              <div className="flex items-center gap-2 text-sm text-white/70 mb-6 p-3 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+              <div className="flex items-center gap-2 text-sm text-white/80 mb-6 p-3 rounded-lg bg-white/[0.08] border border-white/[0.2]">
                 <Clock className="w-4 h-4 text-accent" />
                 <span className="capitalize font-medium">{session.status}</span>
                 {session.status === 'live' && (
@@ -143,7 +143,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
                     {session.status === 'live' ? 'Join Session' : 'Start Session'}
                   </Button>
                 ) : (
-                  <Button disabled size="sm" className="flex-1 bg-white/[0.05] text-white/50 border border-white/[0.08] py-6">
+                  <Button disabled size="sm" className="flex-1 bg-white/[0.12] text-white/60 border border-white/[0.2] py-6">
                     Session Ended
                   </Button>
                 )}
@@ -152,7 +152,7 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
                   <Button 
                     variant="outline" 
                     size="sm"
-                    className="bg-white/[0.08] border-white/[0.15] text-white/90 hover:bg-white/[0.12] hover:text-white py-6 px-4"
+                    className="bg-white/[0.15] border-white/[0.3] text-white/95 hover:bg-white/[0.2] hover:text-white py-6 px-4"
                   >
                     <Share className="w-4 h-4" />
                   </Button>
