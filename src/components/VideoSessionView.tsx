@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { 
   Video, 
   VideoCamera, 
@@ -19,7 +20,8 @@ import {
   Note,
   Eye,
   EyeSlash,
-  ShieldCheck
+  ShieldCheck,
+  Warning
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth'
@@ -53,6 +55,7 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
   const [participants, setParticipants] = useState<Participant[]>([])
   const [isConnecting, setIsConnecting] = useState(true)
   const [showModeratorControls, setShowModeratorControls] = useState(false)
+  const [isBackendConnected, setIsBackendConnected] = useState(false)
   
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRefs = useRef<Map<string, HTMLVideoElement>>(new Map())
@@ -126,8 +129,10 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
         // Show different success messages based on connection type
         const isWebRTCRoom = 'ws' in webRTCRoom;
         if (isWebRTCRoom && (webRTCRoom as any).ws && (webRTCRoom as any).ws.readyState === WebSocket.OPEN) {
+          setIsBackendConnected(true)
           toast.success('Connected to live video session - other users can join!')
         } else {
+          setIsBackendConnected(false)
           toast.success('Video preview ready - run backend server to enable live streaming')
         }
 
@@ -441,6 +446,21 @@ function RegularVideoSession({ session, onEndSession, onLeaveSession }: VideoSes
         <div className="px-4 pt-4">
           <ConnectionStatus sessionId={session.id} />
         </div>
+        
+        {/* Backend Warning Banner */}
+        {!isBackendConnected && (
+          <div className="px-4 pt-4">
+            <Alert variant="default" className="border-warning/50 bg-warning/10">
+              <Warning className="w-4 h-4 text-warning" />
+              <AlertTitle className="text-warning-foreground">Video Preview Mode</AlertTitle>
+              <AlertDescription className="text-sm">
+                The WebRTC signaling server is not running. You can see your own camera/microphone, but other users cannot join this session.
+                <br />
+                To enable live streaming: run <code className="bg-muted px-1 py-0.5 rounded text-xs">npm run dev</code> in your terminal.
+              </AlertDescription>
+            </Alert>
+          </div>
+        )}
         
         {/* Notification Banner */}
         <NotificationBanner sessionId={session.id} className="px-4 pt-4" />

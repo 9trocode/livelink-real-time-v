@@ -1,7 +1,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Video, Users, Plus, Clock, Share } from '@phosphor-icons/react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Video, Users, Plus, Clock, Share, Info } from '@phosphor-icons/react'
 import { ParticipantCounter } from './ParticipantCounter'
 import { DeveloperHelp } from './DeveloperHelp'
 import { VideoTest } from './VideoTest'
@@ -78,6 +79,15 @@ export default function Dashboard({ sessions, onJoinSession, onCreateSession }: 
 
   return (
     <div className="space-y-8">
+      {/* Info Banner */}
+      <Alert className="glass-card border-info/30 bg-info/10">
+        <Info className="w-4 h-4 text-info" />
+        <AlertTitle className="text-info-foreground">Preview Mode Active</AlertTitle>
+        <AlertDescription className="text-white/70 text-sm">
+          You can create sessions and test your camera/microphone. To enable live streaming with other users, 
+          run the backend server with <code className="bg-muted px-1 py-0.5 rounded text-xs">npm run dev</code> in your terminal.
+        </AlertDescription>
+      </Alert>
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold text-white">My Sessions</h2>

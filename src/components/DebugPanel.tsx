@@ -10,15 +10,45 @@ export function DebugPanel() {
   const [storageHealth, setStorageHealth] = useState<'unknown' | 'healthy' | 'error'>('unknown');
   const [sessionCount, setSessionCount] = useState<number>(0);
   const [testResults, setTestResults] = useState<string[]>([]);
-
-  useEffect(() => {
-    checkStorageHealth();
-    checkSessionCount();
-  }, [user]);
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'unavailable'>('checking');
 
   const addTestResult = (result: string) => {
     setTestResults(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${result}`]);
   };
+
+  const checkBackendStatus = async () => {
+    try {
+      addTestResult('Checking backend status...');
+      const ws = new WebSocket('ws://localhost:3001');
+      
+      ws.onopen = () => {
+        setBackendStatus('connected');
+        addTestResult('Backend server is running');
+        ws.close();
+      };
+
+      ws.onerror = () => {
+        setBackendStatus('unavailable');
+        addTestResult('Backend connection failed: NetworkError when attempting to fetch resource.');
+      };
+
+      setTimeout(() => {
+        if (backendStatus === 'checking') {
+          setBackendStatus('unavailable');
+          addTestResult('Backend server is not running (timeout)');
+        }
+      }, 3000);
+    } catch (error) {
+      setBackendStatus('unavailable');
+      addTestResult(`Backend connection failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  useEffect(() => {
+    checkStorageHealth();
+    checkSessionCount();
+    checkBackendStatus();
+  }, [user]);
 
   const checkStorageHealth = async () => {
     try {
@@ -156,11 +186,30 @@ export function DebugPanel() {
   return (
     <Card className="w-full max-w-2xl">
       <CardHeader>
-        <CardTitle>Debug Panel - Local Mode</CardTitle>
+        <CardTitle>Debug Panel - Preview Mode</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {backendStatus === 'unavailable' && (
+          <div className="p-4 bg-warning/10 border border-warning rounded-lg space-y-2">
+            <h3 className="text-sm font-semibold text-warning-foreground">⚠️ Live Streaming Unavailable</h3>
+            <p className="text-xs text-muted-foreground">
+              The backend WebRTC signaling server is not running. You can preview sessions locally with your camera/microphone, 
+              but real-time video streaming with other users requires the backend server.
+            </p>
+            <p className="text-xs text-muted-foreground mt-2">
+              To enable live streaming, run: <code className="bg-muted px-1 py-0.5 rounded">npm run dev</code> in your terminal
+            </p>
+          </div>
+        )}
+        
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Backend Status:</span>
+              <Badge variant={backendStatus === 'connected' ? 'default' : backendStatus === 'unavailable' ? 'destructive' : 'secondary'}>
+                {backendStatus === 'checking' ? 'Checking...' : backendStatus === 'connected' ? 'Connected' : 'Unavailable'}
+              </Badge>
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Local Storage:</span>
               <Badge variant={storageHealth === 'healthy' ? 'default' : storageHealth === 'error' ? 'destructive' : 'secondary'}>
@@ -179,24 +228,22 @@ export function DebugPanel() {
                 {user ? user.displayName : 'None'}
               </Badge>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Mode:</span>
-              <Badge variant="default">
-                Local Only
-              </Badge>
-            </div>
           </div>
           
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">Configuration:</p>
-            <p className="text-xs">✅ No backend required</p>
-            <p className="text-xs">✅ Spark KV storage</p>
-            <p className="text-xs">✅ Local session management</p>
-            <p className="text-xs">✅ Moderator controls</p>
+            <p className="text-sm text-muted-foreground">Current Features:</p>
+            <p className="text-xs">✅ Session creation & management</p>
+            <p className="text-xs">✅ Camera/microphone preview</p>
+            <p className="text-xs">✅ Spark KV persistence</p>
+            <p className="text-xs">✅ Moderator controls UI</p>
+            <p className="text-xs">{backendStatus === 'connected' ? '✅' : '❌'} Multi-user live streaming</p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={checkBackendStatus}>
+            Check Backend
+          </Button>
           <Button size="sm" variant="outline" onClick={checkStorageHealth}>
             Test Storage
           </Button>
