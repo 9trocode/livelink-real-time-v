@@ -298,7 +298,7 @@ function AppContent() {
 
           <TabsContent value="dashboard" className="mt-8">
             <Dashboard 
-              sessions={sessions} 
+              sessions={sessions.filter(s => s.status !== 'ended')} 
               onJoinSession={handleJoinSession}
               onCreateSession={handleCreateClick}
             />
@@ -306,7 +306,7 @@ function AppContent() {
 
           <TabsContent value="browse" className="mt-8">
             <SessionBrowser 
-              sessions={publicSessions} 
+              sessions={publicSessions.filter(s => s.status !== 'ended')} 
               onJoinSession={handleJoinSession}
             />
           </TabsContent>
