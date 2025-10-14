@@ -16,7 +16,11 @@ const PORT = process.env.PORT || 3000;
 const WS_PORT = process.env.WS_PORT || 3001;
 
 // Initialize WebSocket signaling server
-const signalingServer = new SignalingServer(Number(WS_PORT));
+// If PORT and WS_PORT are the same, attach WebSocket to the HTTP server
+// Otherwise, create a standalone WebSocket server on WS_PORT
+const signalingServer = PORT === WS_PORT 
+  ? new SignalingServer({ server })
+  : new SignalingServer({ port: Number(WS_PORT) });
 
 // Middleware
 app.use(cors({
@@ -54,8 +58,8 @@ if (process.env.NODE_ENV === 'production') {
   const staticPath = path.join(__dirname, '../../dist');
   app.use(express.static(staticPath));
   
-  // Catch-all handler for SPA routing
-  app.get('*', (req, res) => {
+  // Catch-all handler for SPA routing (use regex for Express 5 compatibility)
+  app.get(/^\/(?!api|auth|sessions|health|active-sessions).*/, (req, res) => {
     res.sendFile(path.join(staticPath, 'index.html'));
   });
 }
@@ -71,8 +75,8 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   });
 });
 
-// 404 handler for API routes
-app.use('/api/*', (req, res) => {
+// 404 handler for API routes (use regex for Express 5 compatibility)
+app.use(/^\/api\/.*/, (req, res) => {
   res.status(404).json({
     error: 'Not Found',
     message: `API endpoint ${req.originalUrl} not found`

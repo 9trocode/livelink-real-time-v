@@ -53,9 +53,17 @@ export class SignalingServer {
   private sessions: Map<string, Map<string, ParticipantInfo>> = new Map();
   private notificationSubscribers: Map<string, NotificationSubscriber> = new Map();
 
-  constructor(port: number = 3001) {
-    this.wss = new WebSocketServer({ port });
-    console.log(`WebSocket signaling server running on port ${port}`);
+  constructor(options: { port?: number; server?: any } = {}) {
+    if (options.server) {
+      // Attach to existing HTTP server for single-port deployment
+      this.wss = new WebSocketServer({ server: options.server });
+      console.log(`WebSocket signaling server attached to HTTP server`);
+    } else {
+      // Create standalone WebSocket server on specified port
+      const port = options.port || 3001;
+      this.wss = new WebSocketServer({ port });
+      console.log(`WebSocket signaling server running on port ${port}`);
+    }
     
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       console.log('New WebSocket connection');

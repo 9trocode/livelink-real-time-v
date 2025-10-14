@@ -55,6 +55,9 @@ function initDatabase() {
   `);
 }
 
+// Initialize database on import (must be called before creating prepared statements)
+initDatabase();
+
 // Prepared statements for better performance
 const insertUser = db.prepare(`
   INSERT OR REPLACE INTO users (id, display_name) VALUES (?, ?)
@@ -211,8 +214,5 @@ export function useInvite(code: string): void {
 export function closeDatabase(): void {
   db.close();
 }
-
-// Initialize database on import
-initDatabase();
 
 export { db as default };
