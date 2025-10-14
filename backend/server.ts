@@ -51,7 +51,7 @@ app.get('/active-sessions', sessionRoutes); // Alias for getting active sessions
 
 // Serve static files in production
 if (process.env.NODE_ENV === 'production') {
-  const staticPath = path.join(__dirname, '../dist');
+  const staticPath = path.join(__dirname, '../../dist');
   app.use(express.static(staticPath));
   
   // Catch-all handler for SPA routing

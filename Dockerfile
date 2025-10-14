@@ -5,54 +5,65 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
+# Install build dependencies for native modules (better-sqlite3)
+RUN apk add --no-cache python3 make g++
+
+# Copy package files and workspace configuration
 COPY package*.json ./
 COPY tsconfig.json ./
 COPY vite.config.ts ./
 COPY tailwind.config.js ./
+COPY components.json ./
+COPY theme.json ./
 
-# Install dependencies
-RUN npm ci
+# Copy workspace packages
+COPY packages ./packages
+
+# Install dependencies (using install instead of ci due to workspaces)
+RUN npm install --legacy-peer-deps
 
 # Copy source files
 COPY backend ./backend
 COPY src ./src
 COPY index.html ./
-COPY theme.json ./
-COPY components.json ./
 
-# Build backend
-RUN npm run build:backend
-
-# Build frontend
-RUN npm run build:frontend
+# Build backend and frontend
+RUN npm run build
 
 # Stage 2: Production image
 FROM node:20-alpine AS production
 
 WORKDIR /app
 
-# Install only production dependencies
+# Install runtime dependencies for better-sqlite3
+RUN apk add --no-cache python3 make g++
+
+# Copy package files and workspace configuration
 COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+COPY packages ./packages
+
+# Install only production dependencies
+RUN npm install --omit=dev --legacy-peer-deps && npm cache clean --force
+
+# Remove build dependencies to reduce image size
+RUN apk del python3 make g++
 
 # Copy built artifacts from builder
 COPY --from=builder /app/dist ./dist
-
-# Copy necessary config files
-COPY backend/tsconfig.json ./backend/
 
 # Create database directory
 RUN mkdir -p /app/db
 
 # Expose ports
-# 3001 for backend WebSocket/API
-# 5000 for frontend (if serving with separate server)
+# 3001 for HTTP server (serves frontend + API)
+# 3001 is also used for WebSocket signaling
 EXPOSE 3001
 
 # Set environment variables
 ENV NODE_ENV=production
 ENV PORT=3001
+ENV WS_PORT=3001
+ENV DATABASE_PATH=/app/db/livelink.db
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \

@@ -1,16 +1,18 @@
 version: '3.8'
 
 services:
-  livelink-backend:
+  livelink:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: livelink-backend
+    container_name: livelink
     ports:
       - "3001:3001"
     environment:
       - NODE_ENV=production
       - PORT=3001
+      - WS_PORT=3001
+      - DATABASE_PATH=/app/db/livelink.db
       - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-in-production}
     volumes:
       - livelink-db:/app/db
@@ -23,22 +25,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-
-  livelink-frontend:
-    image: nginx:alpine
-    container_name: livelink-frontend
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./dist/frontend:/usr/share/nginx/html:ro
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      livelink-backend:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - livelink-network
 
 volumes:
   livelink-db:

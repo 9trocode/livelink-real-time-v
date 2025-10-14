@@ -4,6 +4,10 @@ dist
 .git
 .gitignore
 README.md
+README_new.md
+QUICKSTART.md
+DEPLOYMENT.md
+SECURITY.md
 .env
 .env.local
 .DS_Store
@@ -17,3 +21,6 @@ db/*.db-wal
 pids
 .devcontainer
 .github
+Dockerfile
+docker-compose.yml
+.dockerignore

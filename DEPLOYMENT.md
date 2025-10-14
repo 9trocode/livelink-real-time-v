@@ -2,12 +2,20 @@
 
 This guide covers deploying LiveLink using Docker and Docker Compose.
 
+## Architecture
+
+LiveLink uses a unified architecture where a single Node.js server:
+- Serves the React frontend as static files
+- Provides REST API endpoints
+- Handles WebSocket connections for real-time signaling
+- Manages the SQLite database
+
 ## Prerequisites
 
 - Docker (v20.10+)
 - Docker Compose (v2.0+)
-- At least 2GB RAM available
-- Ports 80, 443, and 3001 available
+- At least 1GB RAM available
+- Port 3001 available (or configure a different port)
 
 ## Quick Start
 
@@ -31,7 +39,7 @@ Edit `.env` and set:
 ### 3. Build and Start with Docker Compose
 
 ```bash
-# Build and start all services
+# Build and start the service
 docker-compose up -d
 
 # View logs
@@ -43,8 +51,7 @@ docker-compose ps
 
 ### 4. Access the Application
 
-- **Frontend**: http://localhost
-- **Backend API**: http://localhost:3001
+- **Application**: http://localhost:3001
 - **Health Check**: http://localhost:3001/health
 
 ## Production Deployment
@@ -63,7 +70,7 @@ docker-compose build
 
 1. **Copy files to server:**
    ```bash
-   scp -r docker-compose.yml nginx.conf .env user@server:/opt/livelink/
+   scp -r Dockerfile docker-compose.yml .env user@server:/opt/livelink/
    ```
 
 2. **SSH into server and start:**
@@ -73,125 +80,100 @@ docker-compose build
    docker-compose up -d
    ```
 
-### SSL/HTTPS Configuration
+### Reverse Proxy Setup (Recommended)
 
-Update `nginx.conf` to include SSL certificates:
+For production, use a reverse proxy like nginx or Caddy in front of LiveLink:
 
+**nginx example:**
 ```nginx
 server {
-    listen 443 ssl http2;
+    listen 80;
     server_name yourdomain.com;
     
-    ssl_certificate /etc/ssl/certs/cert.pem;
-    ssl_certificate_key /etc/ssl/private/key.pem;
-    
-    # ... rest of configuration
+    location / {
+        proxy_pass http://localhost:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 }
 ```
 
-Mount certificates in `docker-compose.yml`:
-
-```yaml
-volumes:
-  - ./dist/frontend:/usr/share/nginx/html:ro
-  - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-  - /etc/letsencrypt:/etc/ssl:ro  # Add this line
+**Caddy example (with automatic HTTPS):**
+```
+yourdomain.com {
+    reverse_proxy localhost:3001
+}
 ```
 
 ## Standalone Docker Commands
 
-### Backend Only
+### Run with Docker (without compose)
 
 ```bash
 # Build
-docker build -t livelink-backend .
+docker build -t livelink .
 
 # Run
 docker run -d \
-  --name livelink-backend \
+  --name livelink \
   -p 3001:3001 \
   -e JWT_SECRET=your-secret-key \
+  -e NODE_ENV=production \
   -v livelink-db:/app/db \
-  livelink-backend
-```
-
-### Frontend Only (with nginx)
-
-```bash
-# Build frontend first
-npm run build:frontend
-
-# Run nginx to serve static files
-docker run -d \
-  --name livelink-frontend \
-  -p 80:80 \
-  -v ./dist/frontend:/usr/share/nginx/html:ro \
-  -v ./nginx.conf:/etc/nginx/conf.d/default.conf:ro \
-  nginx:alpine
+  livelink
 ```
 
 ## Docker Compose Commands
 
 ```bash
-# Start services
+# Start service
 docker-compose up -d
 
-# Stop services
+# Stop service
 docker-compose down
 
 # View logs
-docker-compose logs -f [service-name]
+docker-compose logs -f
 
-# Restart a service
-docker-compose restart [service-name]
+# Restart service
+docker-compose restart
 
 # Rebuild and restart
 docker-compose up -d --build
 
-# Remove all containers and volumes
+# Remove container and volume
 docker-compose down -v
 ```
 
-## Scaling and Performance
+## Configuration
 
-### Horizontal Scaling
+### Environment Variables
 
-Scale the backend service:
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NODE_ENV` | production | Node environment |
+| `PORT` | 3001 | Server HTTP port |
+| `WS_PORT` | 3001 | WebSocket signaling port |
+| `DATABASE_PATH` | /app/db/livelink.db | SQLite database path |
+| `JWT_SECRET` | (required) | JWT signing secret |
+
+### Custom Port
+
+To run on a different port:
 
 ```bash
-docker-compose up -d --scale livelink-backend=3
-```
-
-Update nginx configuration for load balancing:
-
-```nginx
-upstream backend {
-    server livelink-backend-1:3001;
-    server livelink-backend-2:3001;
-    server livelink-backend-3:3001;
-}
-
-location /api/ {
-    proxy_pass http://backend;
-    # ... other settings
-}
-```
-
-### Resource Limits
-
-Add resource constraints in `docker-compose.yml`:
-
-```yaml
-services:
-  livelink-backend:
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
-          memory: 1G
-        reservations:
-          cpus: '0.5'
-          memory: 512M
+# Using docker-compose
+# Edit docker-compose.yml:
+ports:
+  - "8080:8080"  # Change 3001 to desired port
+environment:
+  - PORT=8080
+  - WS_PORT=8080
 ```
 
 ## Monitoring
@@ -199,24 +181,37 @@ services:
 ### Health Checks
 
 ```bash
-# Check backend health
+# Check application health
 curl http://localhost:3001/health
 
 # Check via Docker
-docker-compose exec livelink-backend wget -qO- http://localhost:3001/health
+docker exec livelink wget -qO- http://localhost:3001/health
+```
+
+Expected response:
+```json
+{
+  "status": "healthy",
+  "timestamp": "2025-01-14T10:20:00.000Z",
+  "version": "1.0.0",
+  "signaling": {
+    "activeSessions": 0,
+    "totalParticipants": 0
+  }
+}
 ```
 
 ### View Logs
 
 ```bash
-# All services
+# Follow logs
 docker-compose logs -f
 
-# Specific service
-docker-compose logs -f livelink-backend
-
 # Last 100 lines
-docker-compose logs --tail=100 livelink-backend
+docker-compose logs --tail=100
+
+# Specific time range
+docker-compose logs --since 30m
 ```
 
 ## Database Backup
@@ -225,25 +220,28 @@ docker-compose logs --tail=100 livelink-backend
 
 ```bash
 # Create backup
-docker-compose exec livelink-backend sqlite3 /app/db/livelink.db ".backup '/app/db/backup.db'"
+docker exec livelink sqlite3 /app/db/livelink.db ".backup '/app/db/backup.db'"
 
 # Copy to host
-docker cp livelink-backend:/app/db/backup.db ./backup-$(date +%Y%m%d).db
+docker cp livelink:/app/db/backup.db ./backup-$(date +%Y%m%d).db
 ```
 
 ### Restore Database
 
 ```bash
 # Copy backup to container
-docker cp ./backup.db livelink-backend:/app/db/restore.db
+docker cp ./backup.db livelink:/app/db/restore.db
 
 # Restore
-docker-compose exec livelink-backend sqlite3 /app/db/livelink.db ".restore '/app/db/restore.db'"
+docker exec livelink sqlite3 /app/db/livelink.db ".restore '/app/db/restore.db'"
+
+# Restart to ensure clean state
+docker-compose restart
 ```
 
 ## Troubleshooting
 
-### Containers Won't Start
+### Container Won't Start
 
 ```bash
 # Check logs
@@ -266,40 +264,86 @@ lsof -i :3001
 
 # Kill the process
 kill -9 <PID>
+
+# Or change port in docker-compose.yml
 ```
+
+### Build Failures
+
+Common issues and solutions:
+
+1. **npm install fails**: Remove node_modules and package-lock.json, then rebuild
+   ```bash
+   docker-compose build --no-cache
+   ```
+
+2. **better-sqlite3 compilation fails**: Ensure docker has enough memory (2GB+)
+
+3. **Workspace errors**: Ensure packages directory is included in build context
 
 ### Permission Issues
 
 ```bash
-# Fix volume permissions
-docker-compose exec livelink-backend chown -R node:node /app/db
+# Fix database volume permissions
+docker exec livelink chown -R node:node /app/db
 ```
 
 ### Database Locked
 
 ```bash
-# Restart backend service
-docker-compose restart livelink-backend
+# Restart service
+docker-compose restart
 ```
 
-## Environment Variables Reference
+### WebSocket Connection Issues
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `NODE_ENV` | production | Node environment |
-| `PORT` | 3001 | Backend server port |
-| `JWT_SECRET` | (required) | JWT signing secret |
-| `ALLOWED_ORIGINS` | * | CORS allowed origins |
+If WebSocket connections fail:
+1. Ensure PORT and WS_PORT are the same value
+2. Check reverse proxy WebSocket configuration
+3. Verify firewall allows WebSocket upgrades
+
+## Performance Tuning
+
+### Resource Limits
+
+Add resource constraints in `docker-compose.yml`:
+
+```yaml
+services:
+  livelink:
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '1.0'
+          memory: 1G
+```
+
+### Database Optimization
+
+For better SQLite performance:
+
+```bash
+# Add to docker run or docker-compose environment
+-e SQLITE_PRAGMA="journal_mode=WAL;synchronous=NORMAL;cache_size=10000"
+```
 
 ## Security Best Practices
 
-1. **Always change default JWT_SECRET**
-2. **Use HTTPS in production** (Let's Encrypt recommended)
-3. **Configure firewall rules** (only expose 80/443)
-4. **Regular security updates**: `docker-compose pull && docker-compose up -d`
-5. **Limit container resources** to prevent DoS
-6. **Use Docker secrets** for sensitive data in production
-7. **Regular database backups**
+1. **Always change default JWT_SECRET** to a strong random value
+2. **Use HTTPS in production** via reverse proxy (Let's Encrypt recommended)
+3. **Configure firewall rules** to only expose necessary ports
+4. **Regular security updates**: 
+   ```bash
+   docker-compose pull
+   docker-compose up -d
+   ```
+5. **Limit container resources** to prevent DoS attacks
+6. **Regular database backups** (automated recommended)
+7. **Use Docker secrets** for sensitive data in Swarm/Kubernetes
+8. **Enable rate limiting** on reverse proxy
 
 ## Updates and Maintenance
 
@@ -318,16 +362,59 @@ docker-compose up -d
 ### Update Base Images
 
 ```bash
-# Pull latest base images
-docker-compose pull
+# Pull latest base image
+docker pull node:20-alpine
 
-# Restart with new images
+# Rebuild
+docker-compose build --no-cache
 docker-compose up -d
 ```
+
+## Cloud Deployment
+
+### Railway
+
+1. Connect your GitHub repository
+2. Add environment variables (JWT_SECRET)
+3. Railway will auto-detect Dockerfile and deploy
+
+### Fly.io
+
+```bash
+# Install flyctl
+curl -L https://fly.io/install.sh | sh
+
+# Login
+fly auth login
+
+# Launch app
+fly launch
+
+# Set secrets
+fly secrets set JWT_SECRET=your-secret-key
+
+# Deploy
+fly deploy
+```
+
+### DigitalOcean App Platform
+
+1. Create new app from GitHub repository
+2. Auto-detect Dockerfile
+3. Configure environment variables
+4. Deploy
+
+### AWS ECS/Fargate
+
+1. Push image to ECR
+2. Create ECS task definition
+3. Configure service with ALB
+4. Set environment variables
+5. Deploy
 
 ## Support
 
 For issues or questions:
 - Check application logs: `docker-compose logs -f`
-- Review backend logs: `docker-compose logs -f livelink-backend`
+- Review health endpoint: `curl http://localhost:3001/health`
 - Check container status: `docker-compose ps`
