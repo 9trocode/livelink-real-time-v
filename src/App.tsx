@@ -13,6 +13,7 @@ import VideoSessionView from './components/VideoSessionView'
 import LoginDialog from './components/LoginDialog'
 import { PreJoinMediaTest } from './components/PreJoinMediaTest'
 import { DebugPanel } from './components/DebugPanel'
+import { BackendStatusBanner } from './components/BackendStatusBanner'
 import { sessionService } from '@/lib/sessions'
 
 export type Session = {
@@ -266,6 +267,8 @@ function AppContent() {
       </header>
 
       <main className="container mx-auto px-6 py-8">
+        <BackendStatusBanner />
+        
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-8">
           <div className="flex justify-center">
             <TabsList className="glass-card p-1 gap-1 bg-white/[0.1] backdrop-blur-xl">
