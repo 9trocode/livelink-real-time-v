@@ -16,8 +16,8 @@ COPY tailwind.config.js ./
 COPY components.json ./
 COPY theme.json ./
 
-# Copy workspace packages
-COPY packages ./packages
+# Create empty packages directory for workspace configuration
+RUN mkdir -p packages
 
 # Install dependencies (using install instead of ci due to workspaces)
 RUN npm install --legacy-peer-deps
@@ -40,7 +40,9 @@ RUN apk add --no-cache python3 make g++
 
 # Copy package files and workspace configuration
 COPY package*.json ./
-COPY packages ./packages
+
+# Create empty packages directory for workspace configuration
+RUN mkdir -p packages
 
 # Install only production dependencies
 RUN npm install --omit=dev --legacy-peer-deps && npm cache clean --force
