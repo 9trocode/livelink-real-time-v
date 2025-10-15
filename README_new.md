@@ -156,6 +156,51 @@ The mock interview mode includes:
 - `used` (INTEGER, 0 or 1)
 - `created_at` (INTEGER, timestamp)
 
+## Docker Deployment
+
+EchoLive can be deployed using Docker, which serves both frontend and backend from a single container on port 3001.
+
+### Quick Deploy with Docker Compose
+
+```bash
+# 1. Set up environment
+cp .env.example .env
+# Edit .env to set JWT_SECRET
+
+# 2. Build and start
+docker compose up -d
+
+# 3. Access application
+# Visit: http://localhost:3001
+```
+
+### Architecture
+
+The Docker container runs a single Node.js process that:
+- Serves the React frontend as static files
+- Provides REST API endpoints
+- Handles WebSocket connections for real-time signaling
+- Manages the SQLite database
+
+All on **one port (3001)** for simplified deployment.
+
+### Verification
+
+```bash
+# Run automated tests
+./verify-docker-setup.sh
+
+# Or test manually
+curl http://localhost:3001/health
+curl http://localhost:3001/
+```
+
+### Documentation
+
+- [DOCKER_ARCHITECTURE.md](./DOCKER_ARCHITECTURE.md) - Detailed architecture explanation
+- [DEPLOYMENT.md](./DEPLOYMENT.md) - Full deployment guide
+- [DOCKER_QUICKSTART.md](./DOCKER_QUICKSTART.md) - Quick start guide
+
 ## Security Features
 
 - JWT-based guest authentication with 12-hour expiration
