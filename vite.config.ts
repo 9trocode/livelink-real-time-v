@@ -21,9 +21,5 @@ export default defineConfig({
     alias: {
       '@': resolve(projectRoot, 'src')
     }
-  },
-  build: {
-    // Don't clear dist directory - backend files are already there
-    emptyOutDir: false
   }
 });
