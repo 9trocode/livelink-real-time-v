@@ -22,4 +22,8 @@ export default defineConfig({
       '@': resolve(projectRoot, 'src')
     }
   },
+  build: {
+    // Don't clear dist directory - backend files are already there
+    emptyOutDir: false
+  }
 });
