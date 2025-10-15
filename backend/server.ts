@@ -53,17 +53,6 @@ app.use('/auth', authRoutes);
 app.use('/sessions', sessionRoutes);
 app.get('/active-sessions', sessionRoutes); // Alias for getting active sessions
 
-// Serve static files in production
-if (process.env.NODE_ENV === 'production') {
-  const staticPath = path.join(__dirname, '../../dist');
-  app.use(express.static(staticPath));
-  
-  // Catch-all handler for SPA routing (use regex for Express 5 compatibility)
-  app.get(/^\/(?!api|auth|sessions|health|active-sessions).*/, (req, res) => {
-    res.sendFile(path.join(staticPath, 'index.html'));
-  });
-}
-
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error('Unhandled error:', err);
